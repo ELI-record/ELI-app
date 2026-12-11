@@ -1,449 +1,1883 @@
-<!DOCTYPE html>
-<html lang="zh-Hant">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>ELI RM Dashboard</title>
-  <script src="https://apis.google.com/js/api.js" async defer></script>
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <style>
-    :root{
-      --bg:#08111f; --panel:#0f172a; --panel2:#111827; --bd:#22314a;
-      --txt:#e5eefc; --mut:#94a3b8; --pri:#3b82f6;
-      --ok:#22c55e; --warn:#fbbf24; --bad:#f87171;
-    }
-    *{box-sizing:border-box}
-    body{
-      margin:0; font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
-      background:linear-gradient(180deg,#08111f,#0b1220); color:var(--txt);
-    }
-    .wrap{max-width:1440px; margin:0 auto; padding:16px}
-    .top{
-      display:flex; justify-content:space-between; align-items:center; gap:12px;
-      flex-wrap:wrap; margin-bottom:14px;
-    }
-    .brand h1{margin:0; font-size:22px}
-    .brand p{margin:4px 0 0; color:var(--mut); font-size:13px}
-    .btn{
-      background:var(--pri); color:#fff; border:none; border-radius:12px;
-      padding:10px 14px; cursor:pointer; font-weight:700; margin-right:8px; margin-bottom:8px;
-    }
-    .btn.sec{background:#334155}
-    .card{
-      background:rgba(17,24,39,.92); border:1px solid var(--bd); border-radius:18px;
-      padding:16px; margin-bottom:16px; box-shadow:0 8px 24px rgba(0,0,0,.2)
-    }
-    .kpis{
-      display:grid; grid-template-columns:repeat(4,1fr); gap:12px;
-    }
-    @media(max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}}
-    @media(max-width:520px){.kpis{grid-template-columns:1fr}}
-    .kpi{
-      background:#0f172a; border:1px solid var(--bd); border-radius:16px; padding:14px;
-    }
-    .kpi .v{font-size:26px; font-weight:900; margin-top:6px}
-    .ok{color:var(--ok)} .warn{color:var(--warn)} .bad{color:var(--bad)}
-    .grid{
-      display:grid; grid-template-columns:1.25fr .75fr; gap:16px;
-    }
-    @media(max-width:1150px){.grid{grid-template-columns:1fr}}
-    .filters{display:flex; gap:8px; flex-wrap:wrap}
-    .pill{
-      border:1px solid var(--bd); background:#0c1527; color:#dbeafe;
-      padding:8px 12px; border-radius:999px; cursor:pointer;
-    }
-    .pill.active{
-      background:rgba(59,130,246,.16); color:#bfdbfe; border-color:rgba(59,130,246,.45);
-    }
-    .row{
-      display:grid; grid-template-columns:repeat(2,1fr); gap:12px;
-    }
-    @media(max-width:700px){.row{grid-template-columns:1fr}}
-    label{
-      display:block; margin:10px 0 6px; color:#cbd5e1; font-size:13px;
-    }
-    input,select,textarea{
-      width:100%; background:#0b1220; color:var(--txt); border:1px solid #334155;
-      border-radius:12px; padding:10px 12px; outline:none;
-    }
-    .list{display:grid; gap:12px; margin-top:12px}
-    .item{
-      display:grid; grid-template-columns:1.9fr 1fr auto; gap:12px; align-items:center;
-      background:#0f172a; border:1px solid var(--bd); border-radius:16px; padding:14px;
-    }
-    @media(max-width:900px){.item{grid-template-columns:1fr}}
-    .item h3{margin:0 0 6px; font-size:18px}
-    .meta{color:var(--mut); font-size:13px; line-height:1.55}
-    .status{text-align:right}
-    @media(max-width:900px){.status{text-align:left}}
-    .drawer{
-      position:fixed; top:0; right:-100%; width:min(660px,100vw); height:100vh;
-      background:#091120; border-left:1px solid #22314a; transition:.25s ease;
-      overflow:auto; z-index:50; padding:16px;
-    }
-    .drawer.open{right:0}
-    pre{
-      white-space:pre-wrap; word-break:break-word; background:#08111f;
-      border:1px solid #22314a; padding:12px; border-radius:12px;
-    }
-    table{
-      width:100%; border-collapse:collapse; margin-top:10px;
-    }
-    th,td{
-      border-bottom:1px solid #22314a; padding:10px 8px; text-align:left;
-      font-size:13px; vertical-align:top;
-    }
-    th{color:#93c5fd}
-  </style>
-</head>
-<body>
-<div class="wrap">
-  <div class="top">
-    <div class="brand">
-      <h1>ELI RM Dashboard</h1>
-      <p>Google Drive + GitHub Pages / Multi-underlying / Mobile friendly</p>
-    </div>
-    <div>
-      <button id="btnAuth" class="btn" onclick="handleAuthClick()">Google 登入</button>
-      <button id="btnSignout" class="btn sec" onclick="handleSignoutClick()" style="display:none;">登出</button>
-      <button id="btnLoad" class="btn sec" onclick="loadEliData()" style="display:none;">讀取資料</button>
-      <button id="btnSave" class="btn sec" onclick="saveToDrive()" style="display:none;">儲存到 Drive</button>
-    </div>
-  </div>
+<!doctype html>
+<html lang="zh-Hant-HK">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#0b1522" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="ELI 記錄" />
+    <meta name="application-name" content="ELI 記錄" />
+    <meta name="description" content="FCN / PBE 客戶 ELI 交易記錄（分享版）" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+    <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png" />
+    <title>ELI 記錄（分享版）</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f4f6f9;
+        --surface: #ffffff;
+        --surface2: #eef2f7;
+        --text: #16283f;
+        --dim: #5b6b7f;
+        --border: #dde3ec;
+        --accent: #10243e;
+        --on-accent: #ffffff;
+        --gold: #b98a2f;
+        --gold-ink: #8a6414;
+        --up: #067647;
+        --down: #b42318;
+        --blue: #175cd3;
+        --teal: #0f766e;
+        --radius: 12px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0b1522;
+          --surface: #152238;
+          --surface2: #1b2c47;
+          --text: #eef2f7;
+          --dim: #93a3b8;
+          --border: #263650;
+          --accent: #d9b45c;
+          --on-accent: #10243e;
+          --gold: #d9b45c;
+          --gold-ink: #d9b45c;
+          --up: #32d583;
+          --down: #f97066;
+          --blue: #84adff;
+          --teal: #2dd4bf;
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "PingFang TC",
+          "Microsoft JhengHei", "Noto Sans TC", "Segoe UI", sans-serif;
+        font-size: 15px;
+        line-height: 1.5;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      button, [role="button"], select, summary,
+      input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+      button { font: inherit; cursor: pointer; }
+      input, select, textarea { font: inherit; color: var(--text); }
+      .num { font-variant-numeric: tabular-nums; }
+      main { max-width: 920px; margin: 0 auto; padding: 14px 14px 40px; }
+      h1 { font-size: 22px; margin: 4px 0 2px; letter-spacing: .01em; }
+      h2 { font-size: 17px; margin: 0 0 10px; }
+      h3 { font-size: 15px; margin: 0 0 8px; }
+      .dim { color: var(--dim); }
+      .small { font-size: 12.5px; }
+      .gold { color: var(--gold-ink); }
+      .up { color: var(--up); }
+      .down { color: var(--down); }
 
-  <div class="card">
-    <div id="status">未登入</div>
-    <div id="fileInfo" class="mut"></div>
-  </div>
+      /* ---------- summary strip ---------- */
+      .strip {
+        display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px;
+      }
+      .strip .cell {
+        background: var(--surface); border: 1px solid var(--border);
+        border-radius: var(--radius); padding: 8px 12px; min-width: 104px; flex: 1 1 auto;
+      }
+      .strip .cell b { display: block; font-size: 19px; line-height: 1.25; }
+      .strip .cell span { font-size: 12px; color: var(--dim); }
 
-  <div class="kpis card">
-    <div class="kpi"><div class="mut">總持倉</div><div class="v" id="kpiTotal">0</div></div>
-    <div class="kpi"><div class="mut">可早贖回</div><div class="v ok" id="kpiKO">0</div></div>
-    <div class="kpi"><div class="mut">接近 KO</div><div class="v warn" id="kpiNearKO">0</div></div>
-    <div class="kpi"><div class="mut">接近 KI</div><div class="v bad" id="kpiNearKI">0</div></div>
-  </div>
+      /* ---------- follow-up tiles ---------- */
+      section.panel {
+        background: var(--surface); border: 1px solid var(--border);
+        border-radius: var(--radius); padding: 14px; margin-top: 14px;
+      }
+      .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+      @media (max-width: 560px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+      .tile {
+        border: 1px solid var(--border); background: var(--surface2);
+        border-radius: 10px; padding: 10px 8px; text-align: center; color: var(--text);
+        min-height: 64px;
+      }
+      .tile b { display: block; font-size: 20px; line-height: 1.2; }
+      .tile span { font-size: 11.5px; color: var(--dim); letter-spacing: .02em; }
+      .tile.hot { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 14%, var(--surface)); }
+      .tile.hot b { color: var(--gold-ink); }
+      .tile.sel { outline: 2px solid var(--gold); outline-offset: 1px; }
+      .banner {
+        display: none; margin-top: 10px; padding: 9px 12px; border-radius: 10px;
+        background: color-mix(in srgb, var(--gold) 16%, var(--surface));
+        border: 1px solid var(--gold); font-size: 13.5px;
+        align-items: center; gap: 10px; flex-wrap: wrap;
+      }
+      .banner.on { display: flex; }
+      .alert-item {
+        border-top: 1px solid var(--border); padding: 9px 2px; font-size: 13.5px;
+      }
+      .alert-item:first-of-type { border-top: none; }
+      .alert-item button { background: none; border: none; color: inherit; text-align: left; padding: 4px 0; width: 100%; }
 
-  <div class="grid">
-    <div class="card">
-      <div class="row">
-        <div>
-          <h2 style="margin-top:0">篩選</h2>
-          <div class="filters">
-            <button class="pill active" data-filter="all" onclick="setFilter('all')">全部</button>
-            <button class="pill" data-filter="ko" onclick="setFilter('ko')">可早贖回</button>
-            <button class="pill" data-filter="near_ko" onclick="setFilter('near_ko')">接近 KO</button>
-            <button class="pill" data-filter="near_ki" onclick="setFilter('near_ki')">接近 KI</button>
-            <button class="pill" data-filter="normal" onclick="setFilter('normal')">正常</button>
-          </div>
+      .badge {
+        display: inline-block; padding: 1px 8px; border-radius: 999px;
+        font-size: 11.5px; font-weight: 600; white-space: nowrap; vertical-align: 1px;
+      }
+      .b-gold { background: color-mix(in srgb, var(--gold) 18%, transparent); color: var(--gold-ink); }
+      .b-gold2 { background: color-mix(in srgb, var(--gold) 30%, transparent); color: var(--gold-ink); }
+      .b-red { background: color-mix(in srgb, var(--down) 12%, transparent); color: var(--down); }
+      .b-dim { background: color-mix(in srgb, var(--dim) 16%, transparent); color: var(--dim); }
+      .b-blue { background: color-mix(in srgb, var(--blue) 12%, transparent); color: var(--blue); }
+      .b-teal { background: color-mix(in srgb, var(--teal) 14%, transparent); color: var(--teal); }
+
+      /* ---------- toolbar ---------- */
+      .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; align-items: stretch; }
+      .toolbar input[type="search"] {
+        flex: 1 1 180px; padding: 8px 12px; border-radius: 10px;
+        border: 1px solid var(--border); background: var(--surface);
+      }
+      .btn {
+        border: 1px solid var(--border); background: var(--surface); color: var(--text);
+        border-radius: 10px; padding: 8px 14px; font-weight: 600;
+      }
+      a.btn { text-decoration: none; display: inline-block; line-height: 1.5; }
+      .btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+      .btn.goldbtn { background: var(--gold); border-color: var(--gold); color: #10243e; }
+      .btn.danger { color: var(--down); border-color: color-mix(in srgb, var(--down) 40%, var(--border)); }
+      .btn.sm { padding: 5px 10px; font-size: 13px; min-height: 2rem; }
+      .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+      .chip {
+        border: 1px solid var(--border); background: var(--surface); color: var(--dim);
+        border-radius: 999px; padding: 5px 12px; font-size: 13px; min-height: 2rem;
+      }
+      .chip.sel { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+
+      /* ---------- trade cards ---------- */
+      .card {
+        background: var(--surface); border: 1px solid var(--border);
+        border-radius: var(--radius); padding: 14px; margin-top: 12px;
+      }
+      .card-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+      .card-head .code { font-weight: 700; font-size: 16px; margin-right: 2px; }
+      .card-head .who { color: var(--dim); font-size: 13px; }
+      .card-head .spacer { flex: 1; }
+      table.details { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12.5px; }
+      table.details th, table.details td {
+        border-top: 1px solid var(--border); padding: 5px 4px; text-align: right;
+        vertical-align: top; overflow-wrap: anywhere;
+      }
+      table.details th:first-child, table.details td:first-child {
+        text-align: left; color: var(--dim); font-weight: 500; width: 92px;
+      }
+      table.details .sym { font-weight: 700; font-size: 13.5px; color: var(--text); text-align: right; }
+      table.details .nm { color: var(--dim); font-size: 11px; text-align: right; }
+      table.details .sub { display: block; font-size: 11px; color: var(--dim); }
+      .kv { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 16px; margin-top: 10px; font-size: 13.5px; }
+      @media (min-width: 640px) { .kv { grid-template-columns: repeat(3, 1fr); } }
+      .kv div span { display: block; color: var(--dim); font-size: 11.5px; }
+      .card-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+      .reason { font-size: 12.5px; color: var(--dim); margin-top: 6px; }
+
+      /* ---------- forms / overlays ---------- */
+      .overlay {
+        position: fixed; inset: 0; background: var(--bg); z-index: 40;
+        overflow-y: auto; display: none;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      .overlay.on { display: block; }
+      .overlay .inner { max-width: 920px; margin: 0 auto; padding: 14px 14px 48px; }
+      .overlay .bar {
+        position: sticky; top: 0; background: var(--bg); padding: 10px 0; z-index: 2;
+        display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+      }
+      .fgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+      @media (max-width: 560px) { .fgrid { grid-template-columns: 1fr; } }
+      label.f { display: block; font-size: 13px; }
+      label.f > span { display: block; color: var(--dim); font-size: 12px; margin-bottom: 3px; }
+      label.f input, label.f select, label.f textarea {
+        width: 100%; padding: 8px 10px; border: 1px solid var(--border);
+        border-radius: 9px; background: var(--surface);
+      }
+      fieldset { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; margin: 14px 0 0; background: var(--surface); }
+      legend { font-weight: 700; font-size: 14px; padding: 0 6px; }
+      .checkline { display: flex; align-items: center; gap: 8px; min-height: 2.25rem; font-size: 13.5px; }
+      .checkline input { width: 20px; height: 20px; }
+      .preview {
+        background: var(--surface2); border: 1px solid var(--border); border-radius: 10px;
+        padding: 10px 12px; font-size: 13.5px; margin-top: 12px;
+      }
+      .modal-wrap {
+        position: fixed; inset: 0; background: rgba(4, 12, 24, .55); z-index: 60;
+        display: none; align-items: flex-end; justify-content: center;
+      }
+      .modal-wrap.on { display: flex; }
+      .modal {
+        background: var(--surface); color: var(--text); width: 100%; max-width: 640px;
+        max-height: 88vh; overflow-y: auto; border-radius: 16px 16px 0 0; padding: 18px;
+        padding-bottom: max(18px, env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      @media (min-width: 640px) { .modal-wrap { align-items: center; } .modal { border-radius: 16px; } }
+      #toast {
+        position: fixed; left: 50%; transform: translateX(-50%);
+        bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 14px);
+        background: var(--accent); color: var(--on-accent); padding: 10px 16px; border-radius: 10px;
+        font-size: 14px; z-index: 80; display: none; max-width: 92vw; text-align: center;
+        box-shadow: 0 6px 24px rgba(0,0,0,.25);
+      }
+      #toast.on { display: block; }
+      #toast.err { background: var(--down); color: #fff; }
+      .fileline { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+      input[type="file"] { max-width: 100%; }
+      ol.steps { padding-left: 20px; margin: 8px 0; }
+      ol.steps li { margin: 6px 0; }
+      .empty { text-align: center; padding: 34px 12px; color: var(--dim); }
+      .embed-note {
+        display: none; margin-top: 12px; padding: 12px 14px; border-radius: var(--radius);
+        border: 1px solid var(--down); background: color-mix(in srgb, var(--down) 9%, var(--surface));
+        font-size: 13.5px;
+      }
+      .embed-note.on { display: block; }
+      .embed-note b { color: var(--down); }
+      .embed-note .btn { margin-top: 8px; }
+      .ccy-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+      .ccy-table td, .ccy-table th { padding: 5px 4px; border-top: 1px solid var(--border); text-align: right; }
+      .ccy-table td:first-child, .ccy-table th:first-child { text-align: left; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>ELI 記錄</h1>
+      <p class="dim small" style="margin:0">FCN / PBE 客戶交易記錄 · 發行商 BNP、GS、UBS、HSBC</p>
+
+      <div class="embed-note" id="embedNote" role="alert">
+        <b>注意：你而家喺 Muse 入面開緊嵌入版。</b><br>
+        喺呢度撳 Safari 嘅「加入主畫面」，iPhone 會加咗 <b>Muse</b>（灰色 M 圖示、網址 muse.ai），唔係 ELI 記錄——加咗都開唔返呢頁。
+        要加入主畫面，請先撳下面個掣，用完整頁面開返 ELI 記錄，再喺嗰度「加入主畫面」；嗰陣確認畫面應該顯示深藍色「ELI」圖示同名稱「ELI 記錄」。
+        <br><a class="btn goldbtn" href="." target="_top">用完整頁面開啟 ELI 記錄</a>
+      </div>
+
+      <div class="strip" id="strip"></div>
+
+      <section class="panel" aria-label="提醒">
+        <h2>提醒 / 需要跟進</h2>
+        <div class="tiles" id="tiles"></div>
+        <div class="banner" id="alertBanner">
+          <span id="alertBannerText"></span>
+          <button class="btn sm" data-action="clear-alert-filter">顯示全部</button>
         </div>
-        <div>
-          <label>搜尋客戶 / 產品 / 股票</label>
-          <input id="searchBox" placeholder="輸入客戶、ELI 編號、ticker..." oninput="render()">
+        <div id="alertList"></div>
+      </section>
+
+      <div class="toolbar">
+        <input type="search" id="search" placeholder="搜尋客戶、發行商編號、股票代號…" aria-label="搜尋" />
+        <button class="btn primary" data-action="new-trade">＋ 新增記錄</button>
+        <button class="btn" data-action="goto-backup">備份 / 匯入</button>
+      </div>
+      <div class="chips" id="lifeChips"></div>
+
+      <section class="panel" id="ccyPanel" aria-label="貨幣總覽">
+        <h3>貨幣總覽（金額按狀態）</h3>
+        <div id="ccySummary"></div>
+      </section>
+
+      <div id="tradeList"></div>
+
+      <section class="panel" id="backup" aria-label="備份">
+        <h2>備份 / 匯入</h2>
+        <p class="small dim" style="margin-top:0">
+          換電話或者清瀏覽器資料之前，記得先匯出 JSON 備份，存入你自己嘅 Google Drive；
+          之後喺新裝置匯入返同一個檔案就得。每位 RM 只匯入自己嘅備份，客戶資料就唔會撈亂。
+        </p>
+        <p id="storageWarn" class="small" style="display:none;color:var(--down);margin:0 0 10px">
+          注意：呢個瀏覽器環境用唔到裝置儲存（例如分享頁嵌入框或者私密瀏覽模式），
+          記錄只會暫存到你閂咗呢頁為止。用完請即刻匯出 JSON 備份；
+          要長期保存，請用完整頁面開返（見頁頂提示），或者加到主畫面之後再開嚟用。
+        </p>
+        <h3>匯出</h3>
+        <div class="fileline">
+          <button class="btn goldbtn" data-action="export-json">匯出 JSON 備份（完整）</button>
+          <button class="btn" data-action="export-json-copy">複製 JSON 備份文字</button>
+          <button class="btn" data-action="export-csv">匯出 CSV（Excel「ELI data」格式）</button>
+        </div>
+        <p class="small dim">如果撳「匯出」冇下載到檔案（有啲瀏覽器會封鎖嵌入頁下載），改用「複製 JSON 備份文字」，貼去任何文件存成 .json 就得。</p>
+        <h3 style="margin-top:16px">匯入</h3>
+        <div class="fileline">
+          <label class="f" style="flex:1 1 240px"><span>JSON 備份檔（.json）</span>
+            <input type="file" id="jsonFile" aria-label="JSON 備份檔" accept=".json,application/json" /></label>
+          <button class="btn" data-action="import-json">匯入 JSON</button>
+        </div>
+        <div class="fileline">
+          <label class="f" style="flex:1 1 240px"><span>或者貼上 JSON 備份文字（揀檔案讀唔到嗰陣用呢個）</span>
+            <textarea id="pasteJson" rows="4" placeholder="將成份 JSON 備份文字貼嚟呢度"></textarea></label>
+        </div>
+        <div class="fileline">
+          <button class="btn" data-action="import-json-paste">用貼上嘅文字匯入</button>
+        </div>
+        <p class="small dim">貼士：檔案如果存喺 iCloud 而未下載落部機，瀏覽器會讀唔到；先喺「檔案」app 撳住個檔下載落嚟，或者改用貼上文字匯入。</p>
+        <div class="fileline">
+          <label class="f" style="flex:1 1 240px"><span>Excel「ELI data」CSV（.csv）</span>
+            <input type="file" id="csvFile" aria-label="Excel ELI data CSV 檔案" accept=".csv,text/csv" /></label>
+          <button class="btn" data-action="preview-csv">預覽 CSV 匯入</button>
+        </div>
+        <p class="small dim">CSV 匯入會先出預覽（新增／更新／問題逐行列明，金額缺失會自動補或標示待補），確認之後先會寫入。</p>
+        <div class="fileline" style="margin-top:14px">
+          <button class="btn goldbtn" data-action="open-tutorial">點樣加入主畫面？（iPhone）</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- record form -->
+    <div class="overlay" id="formOverlay" role="dialog" aria-modal="true">
+      <div class="inner">
+        <div class="bar">
+          <button class="btn" data-action="close-form">← 返回</button>
+          <b id="formTitle">新增記錄</b>
+          <span style="flex:1"></span>
+          <button class="btn primary" data-action="save-trade">儲存</button>
+        </div>
+        <div id="formBody"></div>
+        <div class="bar">
+          <button class="btn" data-action="close-form">取消</button>
+          <span style="flex:1"></span>
+          <button class="btn primary" data-action="save-trade">儲存</button>
         </div>
       </div>
-      <div id="list" class="list"></div>
     </div>
 
-    <div class="card">
-      <h2 style="margin-top:0">新增 / 編輯 ELI</h2>
-
-      <div class="row">
-        <div><label>產品編號</label><input id="id" placeholder="ELI-UBS-700-941-2026-05-06"></div>
-        <div><label>客戶</label><input id="client_name" placeholder="張客戶 / C001"></div>
-      </div>
-
-      <div class="row">
-        <div><label>RM</label><input id="rm_owner" placeholder="RM Chan"></div>
-        <div><label>Issuer</label><input id="issuer" placeholder="UBS"></div>
-      </div>
-
-      <div class="row">
-        <div><label>Currency</label><select id="currency">
-          <option>HKD</option><option>USD</option><option>CNY</option><option>EUR</option>
-          <option>GBP</option><option>AUD</option><option>NZD</option><option>CAD</option><option>JPY</option>
-        </select></div>
-        <div><label>Tenor(月)</label><input id="tenor_months" type="number" step="1" placeholder="11"></div>
-      </div>
-
-      <div class="row">
-        <div><label>Coupon %</label><input id="coupon_pct" type="number" step="0.01" placeholder="6"></div>
-        <div><label>Fee %</label><input id="fee_pct" type="number" step="0.01" placeholder="2.57"></div>
-      </div>
-
-      <div class="row">
-        <div><label>Issue date</label><input id="issue_date" type="date"></div>
-        <div><label>Status</label>
-          <select id="status">
-            <option value="normal">normal</option>
-            <option value="near_ko">near_ko</option>
-            <option value="ko">ko</option>
-            <option value="near_ki">near_ki</option>
-          </select>
-        </div>
-      </div>
-
-      <label>相關股票 / Underlyings（逗號分隔）</label>
-      <textarea id="underlyings" rows="3" placeholder="700 HK, 941 HK"></textarea>
-
-      <label>備註</label>
-      <textarea id="notes" rows="2" placeholder="例如：MKO / Airbag NA"></textarea>
-
-      <button class="btn" onclick="saveFromForm()">加入 / 更新持倉</button>
-      <button class="btn sec" onclick="clearForm()">清空</button>
-
-      <pre id="debug"></pre>
+    <!-- generic modal -->
+    <div class="modal-wrap" id="modalWrap">
+      <div class="modal" id="modalBox" role="dialog" aria-modal="true"></div>
     </div>
-  </div>
-</div>
 
-<div id="drawer" class="drawer">
-  <button class="btn sec" onclick="closeDrawer()">關閉</button>
-  <div id="drawerContent"></div>
-</div>
+    <div id="toast" role="status"></div>
 
 <script>
-const CLIENT_ID = "1018971008023-u5tooicug7ij968fiibn7fk7tf0ubc58.apps.googleusercontent.com";
-const DISCOVERY_DOC = "https://www.googleapis.com/discovery/v1/apis/drive/v3/rest";
-const SCOPES = "https://www.googleapis.com/auth/drive.file";
-const ELI_FILENAME = "eli.json";
-
-let tokenClient, gapiInited=false, gisInited=false, eliFileId=null;
-let products = [];
-let currentFilter = 'all';
-
-function setStatus(x){ document.getElementById('status').textContent = x; }
-function setDebug(x){ document.getElementById('debug').textContent = typeof x==='string' ? x : JSON.stringify(x, null, 2); }
-
-function gapiLoaded(){ gapi.load('client', initializeGapiClient); }
-
-async function initializeGapiClient(){
-  await gapi.client.init({ discoveryDocs:[DISCOVERY_DOC] });
-  gapiInited = true;
-  maybeEnableButtons();
+"use strict";
+/* ================= storage ================= */
+var LS_KEY = "eli-fenxiang-trades-v1";
+var trades = [];
+function errText(e) {
+  if (!e) return "未知錯誤";
+  return (e.name || "Error") + (e.message ? "：" + e.message : "");
+}
+/* 有啲環境（例如公開分享頁嘅嵌入框、私密瀏覽）會封鎖 localStorage：
+   先探測一次，用唔到就改用記憶體暫存，唔好等到儲存嗰陣先靜靜失敗。 */
+var storageOK = (function () {
+  try {
+    var k = "__eli_storage_probe__";
+    localStorage.setItem(k, "1");
+    localStorage.removeItem(k);
+    return true;
+  } catch (e) { return false; }
+})();
+var memStore = null;
+function loadTrades() {
+  try {
+    var raw = storageOK ? localStorage.getItem(LS_KEY) : memStore;
+    trades = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(trades)) trades = [];
+  } catch (e) { trades = []; }
+}
+function persist() {
+  var raw = JSON.stringify(trades);
+  if (!storageOK) {
+    memStore = raw;
+    toast("呢個瀏覽器環境用唔到裝置儲存，記錄只會暫存到你閂頁為止，請即刻匯出 JSON 備份。", true);
+    return;
+  }
+  try { localStorage.setItem(LS_KEY, raw); }
+  catch (e) { toast("儲存失敗（" + errText(e) + "），請即刻匯出 JSON 備份。", true); }
+}
+function uid() {
+  return "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }
 
-function gisLoaded(){
-  tokenClient = google.accounts.oauth2.initTokenClient({
-    client_id: CLIENT_ID,
-    scope: SCOPES,
-    callback: ''
+/* ================= constants ================= */
+var ISSUERS = ["BNP", "GS", "UBS", "HSBC"];
+var PRODUCTS = ["FCN", "PBE"];
+var KO_TYPES = ["Daily", "Memory Daily", "Period End"];
+var KO_LABELS = { "Daily": "Daily", "Memory Daily": "Daily Memory", "Period End": "Period End" };
+var KI_TYPES = ["None", "EKI", "AKI"];
+var KI_LABELS = { "None": "None（無 KI）", "EKI": "EKI（到期日檢查）", "AKI": "AKI（每日檢查）" };
+var CURRENCIES = ["HKD", "USD", "CNH", "EUR", "GBP", "AUD", "NZD", "CAD", "JPY"];
+var STATUSES = [
+  { v: "active", label: "未發生事件" },
+  { v: "ko", label: "已 KO / 提早贖回" },
+  { v: "ki", label: "已接貨" },
+  { v: "matured", label: "已到期" }
+];
+
+/* ================= formatting ================= */
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
   });
-  gisInited = true;
-  maybeEnableButtons();
+}
+function fmtMoney(v) { return v == null ? "—" : Math.round(v).toLocaleString("en-HK"); }
+function fmtPrice(v) {
+  if (v == null) return "—";
+  return v.toLocaleString("en-HK", { minimumFractionDigits: 2, maximumFractionDigits: v < 10 ? 3 : 2 });
+}
+function fmtRate(v) { return v == null ? "—" : v.toFixed(2) + "%"; }
+function fmtPct(v) {
+  if (v == null) return "—";
+  return (v > 0 ? "+" : "") + v.toFixed(2) + "%";
+}
+function fmtPp(v) { return (v > 0 ? "+" : "") + v.toFixed(2) + "pp"; }
+
+/* ================= dates ================= */
+function pad2(n) { return String(n).padStart(2, "0"); }
+function todayISO() {
+  var d = new Date();
+  return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+}
+function addMonthsISO(iso, months) {
+  var p = iso.split("-").map(Number);
+  var d = new Date(p[0], p[1] - 1 + months, p[2]);
+  return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+}
+function daysBetweenISO(a, b) {
+  return Math.round((new Date(b + "T00:00:00").getTime() - new Date(a + "T00:00:00").getTime()) / 86400000);
+}
+function lastDayOfMonth(y, m) { return new Date(y, m, 0).getDate(); }
+function addMonthsClampedISO(iso, months) {
+  var p = iso.split("-").map(Number);
+  var total = p[0] * 12 + (p[1] - 1) + months;
+  var ty = Math.floor(total / 12), tm = (total % 12) + 1;
+  var td = Math.min(p[2], lastDayOfMonth(ty, tm));
+  return ty + "-" + pad2(tm) + "-" + pad2(td);
 }
 
-function maybeEnableButtons(){
-  if (gapiInited && gisInited) document.getElementById('btnAuth').disabled = false;
+/* ================= Comparable Products Flag E01–E31 ================= */
+var COMPARABLE_CATALOGUE = {
+  E01: ["ELI - Daily KO with No KI (Single)", "Non principal protected ELI linked to a single security with Daily Knock out and no Knock in", "設有每日贖回及不設生效機制與單一證券掛鉤的非保本股票掛鉤投資"],
+  E02: ["ELI - Daily KO with No KI (Basket)", "Non principal protected ELI linked to basket securities with Daily Knock out and no Knock in", "設有每日贖回及不設生效機制與一籃子證券掛鉤的非保本股票掛鉤投資"],
+  E03: ["ELI - Periodic KO with No KI (Single)", "Non principal protected ELI linked to a single security with Periodic Knock out and no Knock in", "設有定期贖回及不設生效機制與單一證券掛鉤的非保本股票掛鉤投資"],
+  E04: ["ELI - Periodic KO with No KI (Basket)", "Non principal protected ELI linked to basket securities with Periodic Knock out and no Knock in", "設有定期贖回及不設生效機制與一籃子證券掛鉤的非保本股票掛鉤投資"],
+  E05: ["ELI - Daily KO with Daily KI (Single)", "Non principal protected ELI linked to a single security with Daily Knock out and Daily Knock in", "設有每日贖回及每日生效機制與單一證券掛鉤的非保本股票掛鉤投資"],
+  E06: ["ELI - Daily KO with Daily KI (Basket)", "Non principal protected ELI linked to basket securities with Daily Knock out and Daily Knock in", "設有每日贖回及每日生效機制與一籃子證券掛鉤的非保本股票掛鉤投資"],
+  E07: ["ELI - Periodic KO with Daily KI (Single)", "Non principal protected ELI linked to a single security with Periodic Knock out and Daily Knock in", "設有定期贖回及每日生效機制與單一證券掛鉤的非保本股票掛鉤投資"],
+  E08: ["ELI - Periodic KO with Daily KI (Basket)", "Non principal protected ELI linked to basket securities with Periodic Knock out and Daily Knock in", "設有定期贖回及每日生效機制與一籃子證券掛鉤的非保本股票掛鉤投資"],
+  E09: ["ELI - Daily KO with At-Expiry KI (Single)", "Non principal protected ELI linked to a single security with Daily Knock out and At-Expiry Knock in", "設有每日贖回及屆滿時生效機制與單一證券掛鉤的非保本股票掛鉤投資"],
+  E10: ["ELI - Daily KO with At-Expiry KI (Basket)", "Non principal protected ELI linked to basket securities with Daily Knock out and At-Expiry Knock in", "設有每日贖回及屆滿時生效機制與一籃子證券掛鉤的非保本股票掛鉤投資"],
+  E11: ["ELI - Periodic KO with At-Expiry KI (Single)", "Non principal protected ELI linked to a single security with Periodic Knock out and At-Expiry Knock in", "設有定期贖回及屆滿時生效機制與單一證券掛鉤的非保本股票掛鉤投資"],
+  E12: ["ELI - Periodic KO with At-Expiry KI (Basket)", "Non principal protected ELI linked to basket securities with Periodic Knock out and At-Expiry Knock in", "設有定期贖回及屆滿時生效機制與一籃子證券掛鉤的非保本股票掛鉤投資"],
+  E13: ["PPR with No KI (Single)", "Non principal protected PPR ELI linked to a single security with No Knock in", "不設生效機制與單一證券掛鉤的非保本潛在表現回報股票掛鉤投資"],
+  E14: ["PPR with No KI (Basket)", "Non principal protected PPR ELI linked to basket securities with No Knock in", "不設生效機制與一籃子證券掛鉤的非保本潛在表現回報股票掛鉤投資"],
+  E15: ["PPR with Daily KI (Single)", "Non principal protected PPR ELI linked to a single security with Daily Knock in", "設有每日生效機制與單一證券掛鉤的非保本潛在表現回報股票掛鉤投資"],
+  E16: ["PPR with Daily KI (Basket)", "Non principal protected PPR ELI linked to basket securities with Daily Knock in", "設有每日生效機制與一籃子證券掛鉤的非保本潛在表現回報股票掛鉤投資"],
+  E17: ["PPR with At-Expiry KI (Single)", "Non principal protected PPR ELI linked to a single security with At-Expiry Knock in", "設有屆滿時生效機制與單一證券掛鉤的非保本潛在表現回報股票掛鉤投資"],
+  E18: ["PPR with At-Expiry KI (Basket)", "Non principal protected PPR ELI linked to basket securities with At-Expiry Knock in", "設有屆滿時生效機制與一籃子證券掛鉤的非保本潛在表現回報股票掛鉤投資"],
+  E19: ["PBE with No KI (Single)", "Non principal protected PBE ELI linked to a single security with No Knock in", "不設生效機制與單一證券掛鉤的非保本潛在表現回報股票掛鉤投資"],
+  E20: ["PBE with No KI (Basket)", "Non principal protected PBE ELI linked to basket securities with No Knock in", "不設生效機制與一籃子證券掛鉤的非保本潛在表現回報股票掛鉤投資"],
+  E21: ["PBE with Daily KI (Single)", "Non principal protected PBE ELI linked to a single security with Daily Knock in", "設有每日生效機制與單一證券掛鉤的非保本潛在紅利增強股票掛鉤投資"],
+  E22: ["PBE with Daily KI (Basket)", "Non principal protected PBE ELI linked to basket securities with Daily Knock in", "設有每日生效機制與一籃子證券掛鉤的非保本潛在紅利增強股票掛鉤投資"],
+  E23: ["PBE with At-Expiry KI (Single)", "Non principal protected PBE ELI linked to a single security with At-Expiry Knock in", "設有屆滿時生效機制與單一證券掛鉤的非保本潛在紅利增強股票掛鉤投資"],
+  E24: ["PBE with At-Expiry KI (Basket)", "Non principal protected PBE ELI linked to basket securities with At-Expiry Knock in", "設有屆滿時生效機制與一籃子證券掛鉤的非保本潛在紅利增強股票掛鉤投資"],
+  E25: ["Bull Knock-out Performance ELIs (Single)", "Full or Partial Principal Protection at Expiry and Knock-out Performance with Bull Knock-out Feature", "設有上行觸碰失效機制的全保本或部分保本及觸碰失效表現股票掛鉤投資"],
+  E26: ["Bear Knock-out Performance ELIs (Single)", "Full or Partial Principal Protection at Expiry and Knock-out Performance with Bear Knock-out Feature", "設有下行觸碰失效機制的全保本或部分保本及觸碰失效表現股票掛鉤投資"],
+  E27: ["Double Knock-out Performance ELIs (Single)", "Full or Partial Principal Protection at Expiry and Knock-out Performance with Double Knock-out Feature", "設有雙向觸碰失效機制的全保本或部分保本及觸碰失效表現股票掛鉤投資"],
+  E28: ["ELI - Daily Memory KO with No KI (Basket)", "Non principal protected ELI linked to basket securities with Daily Memory Knock out and no Knock in", "設有每日記憶型贖回及不設生效機制與一籃子證券掛鉤的非保本股票掛鉤投資"],
+  E29: ["ELI - Daily Memory KO with Daily KI (Basket)", "Non principal protected ELI linked to basket securities with Daily Memory Knock out and Daily Knock in", "設有每日記憶型贖回及每日生效機制與一籃子證券掛鉤的非保本股票掛鉤投資"],
+  E30: ["ELI - Daily Memory KO with At-Expiry KI (Basket)", "Non principal protected ELI linked to basket securities with Daily Memory Knock out and At-Expiry Knock in", "設有每日記憶型贖回及屆滿時生效機制與一籃子證券掛鉤的非保本股票掛鉤投資"],
+  E31: ["Bull Knock-out Performance ELIs (Basket)", null, null]
+};
+var COMPARABLE_MAP = {
+  "ELI|Daily|None|Single": "E01", "ELI|Daily|None|Basket": "E02",
+  "ELI|Periodic|None|Single": "E03", "ELI|Periodic|None|Basket": "E04",
+  "ELI|Daily|Daily|Single": "E05", "ELI|Daily|Daily|Basket": "E06",
+  "ELI|Periodic|Daily|Single": "E07", "ELI|Periodic|Daily|Basket": "E08",
+  "ELI|Daily|AtExpiry|Single": "E09", "ELI|Daily|AtExpiry|Basket": "E10",
+  "ELI|Periodic|AtExpiry|Single": "E11", "ELI|Periodic|AtExpiry|Basket": "E12",
+  "PBE|-|None|Single": "E19", "PBE|-|None|Basket": "E20",
+  "PBE|-|Daily|Single": "E21", "PBE|-|Daily|Basket": "E22",
+  "PBE|-|AtExpiry|Single": "E23", "PBE|-|AtExpiry|Basket": "E24",
+  "ELI|MemoryDaily|None|Basket": "E28", "ELI|MemoryDaily|Daily|Basket": "E29",
+  "ELI|MemoryDaily|AtExpiry|Basket": "E30"
+};
+function kiCategoryOf(t) {
+  if (t.kiType === "None" || t.kiLevel == null || t.kiLevel === 0) return "None";
+  return t.kiType === "AKI" ? "Daily" : "AtExpiry";
+}
+function deriveComparableFlag(t) {
+  var size = t.basketCount > 1 ? "Basket" : "Single";
+  var ki = kiCategoryOf(t);
+  if (t.product === "PBE") return COMPARABLE_MAP["PBE|-|" + ki + "|" + size] || null;
+  var ko = t.koType === "Daily" ? "Daily" : t.koType === "Period End" ? "Periodic"
+    : t.koType === "Memory Daily" ? "MemoryDaily" : null;
+  if (ko == null) return null;
+  return COMPARABLE_MAP["ELI|" + ko + "|" + ki + "|" + size] || null;
+}
+function comparableOfTrade(t) {
+  var flag = deriveComparableFlag({
+    product: t.product, koType: t.koType, kiType: t.kiType,
+    kiLevel: t.kiLevel, basketCount: t.basket.length
+  });
+  return { flag: flag, info: flag ? COMPARABLE_CATALOGUE[flag] : null };
 }
 
-function handleAuthClick(){
-  tokenClient.callback = async (resp) => {
-    if (resp.error){
-      setStatus('登入失敗');
-      setDebug(resp);
+/* ================= calculations ================= */
+function perfOf(u) {
+  if (u.closePrice == null || u.initialPrice == null || u.initialPrice <= 0) return null;
+  return (u.closePrice / u.initialPrice) * 100;
+}
+function worstEntryOf(t) {
+  var worst = null;
+  t.basket.forEach(function (u) {
+    var p = perfOf(u);
+    if (p != null && (worst === null || p < worst.perf)) worst = { entry: u, perf: p };
+  });
+  return worst;
+}
+function callBarrierOf(t) { return t.product === "PBE" ? t.callBarrier : t.koLevel; }
+function callPriceOf(t, u) {
+  var b = callBarrierOf(t);
+  return u.initialPrice != null && b != null ? (u.initialPrice * b) / 100 : null;
+}
+function strikePriceOf(t, u) {
+  return u.initialPrice != null && t.strikeRatio != null ? (u.initialPrice * t.strikeRatio) / 100 : null;
+}
+function ekiPriceOf(t, u) {
+  if (t.kiType === "None" || t.kiLevel == null || t.kiLevel === 0) return null;
+  return u.initialPrice != null ? (u.initialPrice * t.kiLevel) / 100 : null;
+}
+function hasKI(t) { return ekiPriceOf(t, t.basket[0] || {}) != null || (t.kiType !== "None" && t.kiLevel != null && t.kiLevel !== 0); }
+
+function koEvaluation(t, today) {
+  var barrier = callBarrierOf(t);
+  var worst = worstEntryOf(t);
+  var base = { barrier: barrier, worst: worst, triggered: false, triggerDate: null };
+  function done(extra) { var r = { barrier: barrier, worst: worst, triggered: false, triggerDate: null, reason: "" }; for (var k in extra) r[k] = extra[k]; return r; }
+  if (t.product === "PBE") {
+    if (barrier == null) return done({ reason: "PBE 未設定 Call Barrier" });
+    var perfsB = t.basket.map(perfOf);
+    if (perfsB.some(function (p) { return p == null; })) return done({ reason: "未有齊所有標的收市價，未能判定" });
+    if (perfsB.every(function (p) { return p >= barrier; })) {
+      var lcdB = t.basket.reduce(function (m, u) { return u.closeDate && (m === null || u.closeDate > m) ? u.closeDate : m; }, null);
+      return done({ triggered: true, triggerDate: lcdB, reason: "已觸發提早贖回：全部標的 ≥ Call Barrier " + fmtRate(barrier) });
+    }
+    return done({ reason: "未觸發：Worst Performer " + (worst ? fmtRate(worst.perf) : "—") + " 低過 Call Barrier " + fmtRate(barrier) });
+  }
+  if (barrier == null) return done({ reason: "未設定 KO 障礙" });
+  if (!t.callCommencementDate) return done({ reason: "未設定 Call Commencement，未能判定 KO 觸發" });
+  if (today < t.callCommencementDate)
+    return done({ reason: "Call Commencement（" + t.callCommencementDate + "）之後先可觸發 KO" });
+  var perfs = t.basket.map(perfOf);
+  if (perfs.some(function (p) { return p == null; })) return done({ reason: "未有齊所有標的收市價，未能判定 KO 觸發" });
+  var latestCloseDate = t.basket.reduce(function (m, u) { return u.closeDate && (m === null || u.closeDate > m) ? u.closeDate : m; }, null);
+  if (t.koType === "Memory Daily") {
+    var pending = t.basket.filter(function (u) { return !u.koHit; });
+    if (pending.length > 0)
+      return done({ reason: "Memory Daily：仲有 " + pending.map(function (u) { return u.code; }).join("、") + " 未曾到過 KO 障礙 " + fmtRate(barrier) });
+    var td = t.basket.reduce(function (m, u) { return u.koHitDate && (m === null || u.koHitDate > m) ? u.koHitDate : m; }, null);
+    return done({ triggered: true, triggerDate: td, reason: "已觸發提早贖回（Memory Daily）：每隻標的都曾經到過 KO 障礙 " + fmtRate(barrier) });
+  }
+  if (t.koType === "Period End") {
+    if (!t.maturityDate || today < t.maturityDate)
+      return done({ reason: "Period End：只喺期末觀察日（" + (t.maturityDate || "未設定到期日") + "）檢查 KO" });
+    if (!perfs.every(function (p) { return p >= barrier; }))
+      return done({ reason: "Period End 觀察日未觸發 KO：Worst Performer " + (worst ? fmtRate(worst.perf) : "—") + " 低過 KO 障礙 " + fmtRate(barrier) });
+    return done({ triggered: true, triggerDate: latestCloseDate, reason: "已觸發提早贖回（Period End）：期末觀察日全部標的 ≥ KO 障礙 " + fmtRate(barrier) });
+  }
+  if (!perfs.every(function (p) { return p >= barrier; }))
+    return done({ reason: "未觸發 KO（Daily）：Worst Performer " + (worst ? fmtRate(worst.perf) : "—") + " 低過 KO 障礙 " + fmtRate(barrier) });
+  return done({ triggered: true, triggerDate: latestCloseDate, reason: "已觸發提早贖回（Daily）：全部標的同日收市價 ≥ KO 障礙 " + fmtRate(barrier) });
+}
+
+function excelStatusOf(t, today) {
+  if (today >= t.tradeDate && today <= addMonthsISO(t.tradeDate, 1)) return "New ELI in 1 mth";
+  if (t.maturityDate) {
+    var from = new Date(t.maturityDate + "T00:00:00");
+    from.setDate(from.getDate() - 30);
+    var fromISO = from.getFullYear() + "-" + pad2(from.getMonth() + 1) + "-" + pad2(from.getDate());
+    if (today >= fromISO && today <= t.maturityDate) return "Expire in 1 mth";
+    if (today > t.maturityDate) return "Expired";
+  }
+  var potentialCall = false;
+  for (var i = 0; i < t.basket.length; i++) {
+    var u = t.basket[i];
+    var strike = strikePriceOf(t, u);
+    if (u.closePrice != null && strike != null && u.closePrice < strike) return "Potential to execute";
+    var call = callPriceOf(t, u);
+    if (u.closePrice != null && call != null && u.closePrice >= call * 0.95) potentialCall = true;
+  }
+  return potentialCall ? "Potential to call" : "N/A";
+}
+
+var LIFECYCLE_META = {
+  preIssue: { label: "未發行", cls: "b-blue" },
+  active: { label: "進行中", cls: "b-teal" },
+  nearCall: { label: "接近 Call", cls: "b-gold" },
+  earlyCall: { label: "已提早贖回 (Early Call)", cls: "b-gold2" },
+  matured: { label: "已到期", cls: "b-dim" },
+  settled: { label: "已結算", cls: "b-dim" },
+  executed: { label: "已接貨 (Executed)", cls: "b-red" }
+};
+function lifecycleOf(t, today) {
+  var ko = koEvaluation(t, today);
+  var hasEvent = t.callDate != null || t.status !== "active" || (t.maturityDate != null && today > t.maturityDate);
+  if (t.settlementDate && today >= t.settlementDate && hasEvent)
+    return { stage: "settled", reason: "已結算：Settlement Date " + t.settlementDate + " 已過，產品已贖回／到期／接貨" };
+  if (t.status === "ki")
+    return { stage: "executed", reason: "已接貨：記錄顯示客戶已接貨 (Executed)" };
+  if (t.maturityDate && today >= t.maturityDate) {
+    for (var i = 0; i < t.basket.length; i++) {
+      var u = t.basket[i], strike = strikePriceOf(t, u);
+      if (u.closePrice != null && strike != null && u.closePrice < strike)
+        return { stage: "executed", reason: "已接貨：到期時 " + u.code + " 收市 " + fmtPrice(u.closePrice) + " 低過接貨價 " + fmtPrice(strike) + "，客戶接貨" };
+    }
+  }
+  if (t.status === "ko") return { stage: "earlyCall", reason: "已提早贖回：記錄顯示已 KO / Early Call" };
+  if (t.callDate) return { stage: "earlyCall", reason: "已提早贖回：實際贖回日 " + t.callDate };
+  if (ko.triggered) return { stage: "earlyCall", reason: ko.reason + (ko.triggerDate ? "（觸發日 " + ko.triggerDate + "）" : "") };
+  if (t.status === "matured") return { stage: "matured", reason: "已到期：記錄顯示已到期" };
+  if (t.maturityDate && today >= t.maturityDate) return { stage: "matured", reason: "已到期：Expiry Date " + t.maturityDate + " 已到／已過" };
+  if (t.issueDate && today < t.issueDate) return { stage: "preIssue", reason: "未發行：Issue Date " + t.issueDate + " 未到" };
+  var commenced = !t.callCommencementDate || today >= t.callCommencementDate;
+  if (commenced) {
+    for (var j = 0; j < t.basket.length; j++) {
+      var u2 = t.basket[j], call = callPriceOf(t, u2);
+      if (u2.closePrice != null && call != null && call > 0 && u2.closePrice >= call * 0.95)
+        return { stage: "nearCall", reason: "接近 Call：" + u2.code + " 最新價 " + fmtPrice(u2.closePrice) + " 已達 Call 價 " + fmtPrice(call) + " 嘅 95% 或以上" };
+    }
+  }
+  return { stage: "active", reason: t.issueDate ? "進行中：已於 " + t.issueDate + " 發行，未觸發 Call／到期／接貨" : "進行中：未觸發 Call／到期／接貨" };
+}
+
+function tenorDetailFromDates(startDate, endDate, startIsFallback) {
+  if (!startDate || !endDate) return null;
+  var totalDays = daysBetweenISO(startDate, endDate);
+  if (totalDays < 0) return null;
+  var s = startDate.split("-").map(Number), e = endDate.split("-").map(Number);
+  var rawMonths = (e[0] - s[0]) * 12 + (e[1] - s[1]);
+  var threshold = Math.min(s[2], lastDayOfMonth(e[0], e[1]));
+  var months = Math.max(0, e[2] >= threshold ? rawMonths : rawMonths - 1);
+  var anchor = addMonthsClampedISO(startDate, months);
+  return { months: months, remainderDays: daysBetweenISO(anchor, endDate), totalDays: totalDays, startIsFallback: startIsFallback };
+}
+function tenorDetailOf(t) { return tenorDetailFromDates(t.issueDate || t.tradeDate, t.maturityDate, t.issueDate == null); }
+function tenorMonthsOf(t) { var d = tenorDetailOf(t); return d ? d.months : null; }
+function fmtTenor(d) { return d.remainderDays > 0 ? d.months + " 個月 + " + d.remainderDays + " 日" : d.months + " 個月"; }
+function monthlyInterestOf(t) {
+  if (t.product === "PBE" || t.couponRate == null || t.notional == null) return null;
+  return (t.notional * (t.couponRate / 100)) / 12;
+}
+function totalReturnOf(t) {
+  if (t.notional == null) return null;
+  if (t.product === "PBE") return t.couponRate != null ? t.notional * (t.couponRate / 100) : null;
+  var m = monthlyInterestOf(t), tenor = tenorMonthsOf(t);
+  return m != null && tenor != null ? m * tenor : null;
+}
+function accruedCouponOf(t, today) {
+  if (t.couponRate == null || t.notional == null) return null;
+  var start = t.issueDate || t.tradeDate, end = today;
+  if (t.maturityDate && t.maturityDate < end) end = t.maturityDate;
+  if (t.callDate && t.callDate < end) end = t.callDate;
+  var days = Math.max(0, daysBetweenISO(start, end));
+  return { amount: (t.notional * (t.couponRate / 100) * days) / 365, days: days, end: end };
+}
+function feeAmountOf(t) {
+  if (t.feeRate == null || t.notional == null) return null;
+  return (t.notional * t.feeRate) / 100;
+}
+/* Coupon % 向上調整到 ÷12 後啱好兩位小數嘅數值（0.12% 嘅倍數）：10 -> 10.08 */
+function roundCouponUp(v) {
+  var steps = Math.ceil(((v * 100) - 1e-6) / 12);
+  return (steps * 12) / 100;
+}
+function pbeTotalDueOf(t, today) {
+  if (t.product !== "PBE" || t.notional == null) return null;
+  var ret = t.actualReturnRate != null ? (t.notional * t.actualReturnRate) / 100 : null;
+  var acc = accruedCouponOf(t, today);
+  var couponAmt = acc ? acc.amount : null;
+  return { total: t.notional + (ret || 0) + (couponAmt || 0), returnAmount: ret, couponAmount: couponAmt };
+}
+
+/* ================= alerts ================= */
+var ALERT_TYPE_LABELS = {
+  earlyCall: "EARLY CALL", expiring: "30 日內到期", overdue: "OVERDUE",
+  executed: "EXECUTED", nearCall: "NEAR CALL", near: "NEAR BARRIER",
+  ki: "KI BREACHED", issuePending: "ISSUE 待更新"
+};
+var ALERT_ORDER = ["earlyCall", "expiring", "overdue", "executed", "nearCall", "near", "ki", "issuePending"];
+function buildAlerts(list, today) {
+  var alerts = [];
+  list.forEach(function (t) {
+    var life = lifecycleOf(t, today);
+    if (life.stage === "settled") return;
+    var pendingIssue = t.basket.filter(function (u) { return u.initialPrice == null && u.initialPricePending; });
+    if (pendingIssue.length > 0) alerts.push({
+      id: t.id, type: "issuePending", label: "ISSUE 待更新", cls: "b-gold",
+      message: pendingIssue.map(function (u) { return u.code; }).join("、") + " 嘅 Issue price 待更新：Trade Date " + t.tradeDate + " 嘅收市價未出，冇用其他日子嘅價頂住；喺記錄度更新收市價嗰陣填返 Trade Date 收市價就得。"
+    });
+    if (life.stage === "earlyCall") alerts.push({
+      id: t.id, type: "earlyCall", label: "EARLY CALL", cls: "b-gold2",
+      message: life.reason + " — 請跟進提早贖回同結算安排"
+    });
+    if (life.stage === "executed") alerts.push({
+      id: t.id, type: "executed", label: "EXECUTED", cls: "b-red",
+      message: life.reason + " — 請跟進接貨安排（接貨冇佣金）"
+    });
+    if (life.stage === "matured") alerts.push({
+      id: t.id, type: "overdue", label: "OVERDUE", cls: "b-red",
+      message: "已過到期日（" + (t.maturityDate || "—") + "）仍未結算，請跟進"
+    });
+    else if (life.stage !== "earlyCall" && life.stage !== "executed" && t.maturityDate) {
+      var d = daysBetweenISO(today, t.maturityDate);
+      if (d >= 0 && d <= 30) alerts.push({
+        id: t.id, type: "expiring", label: "EXPIRING SOON", cls: "b-gold",
+        message: d === 0 ? "今日到期（" + t.maturityDate + "），請跟進" : d + " 日後到期（" + t.maturityDate + "，30 日內），請預先跟進"
+      });
+    }
+    if (life.stage === "nearCall") alerts.push({
+      id: t.id, type: "nearCall", label: "NEAR CALL", cls: "b-gold",
+      message: life.reason + "，請留意提早贖回機會"
+    });
+    if (life.stage === "earlyCall" || life.stage === "executed" || life.stage === "matured") return;
+    var worst = worstEntryOf(t);
+    if (t.kiType !== "None" && t.kiLevel != null && worst) {
+      var distance = worst.perf - t.kiLevel;
+      if (distance <= 0) alerts.push({
+        id: t.id, type: "ki", label: "KI BREACHED", cls: "b-red",
+        message: "Worst Performer " + worst.entry.code + " 現價為期初 " + fmtRate(worst.perf) + "，已跌穿 KI " + fmtRate(t.kiLevel)
+      });
+      else if (distance <= 5) alerts.push({
+        id: t.id, type: "near", label: "NEAR BARRIER", cls: "b-gold",
+        message: "Worst Performer " + worst.entry.code + " 現價為期初 " + fmtRate(worst.perf) + "，距 KI " + fmtRate(t.kiLevel) + " 只差 " + distance.toFixed(2) + "pp（5% 以內）"
+      });
+    }
+  });
+  return alerts;
+}
+
+/* ================= UI state ================= */
+var ui = { q: "", lifecycle: "all", alertFilter: null };
+var editingId = null;
+
+function toast(msg, isErr) {
+  var el = document.getElementById("toast");
+  el.textContent = msg;
+  el.className = isErr ? "on err" : "on";
+  clearTimeout(toast._t);
+  toast._t = setTimeout(function () { el.className = ""; }, 4200);
+}
+function openModal(html) {
+  document.getElementById("modalBox").innerHTML = html;
+  document.getElementById("modalWrap").classList.add("on");
+}
+function closeModal() { document.getElementById("modalWrap").classList.remove("on"); }
+
+/* ================= rendering ================= */
+function render() {
+  var today = todayISO();
+  renderStrip(today);
+  var alerts = buildAlerts(trades, today);
+  renderTiles(alerts);
+  renderAlertList(alerts);
+  renderChips(today);
+  renderCcy(today);
+  renderList(today);
+}
+function renderStrip(today) {
+  var active = 0, pendingAmt = 0, pendingIssue = 0;
+  trades.forEach(function (t) {
+    var s = lifecycleOf(t, today).stage;
+    if (s !== "settled" && s !== "matured") active++;
+    if (t.notional == null) pendingAmt++;
+    if (t.basket.some(function (u) { return u.initialPrice == null && u.initialPricePending; })) pendingIssue++;
+  });
+  document.getElementById("strip").innerHTML =
+    cell(trades.length, "記錄總數") + cell(active, "未完結") +
+    cell(pendingAmt, "待補金額") + cell(pendingIssue, "Issue 待更新");
+  function cell(v, label) {
+    return '<div class="cell"><b class="num">' + v + '</b><span>' + label + "</span></div>";
+  }
+}
+function renderTiles(alerts) {
+  var counts = {};
+  ALERT_ORDER.forEach(function (k) { counts[k] = 0; });
+  alerts.forEach(function (a) { counts[a.type]++; });
+  document.getElementById("tiles").innerHTML = ALERT_ORDER.map(function (k) {
+    var hot = counts[k] > 0 ? " hot" : "";
+    var sel = ui.alertFilter === k ? " sel" : "";
+    return '<button class="tile' + hot + sel + '" data-action="tile" data-type="' + k + '">' +
+      "<b class='num'>" + counts[k] + "</b><span>" + ALERT_TYPE_LABELS[k] + "</span></button>";
+  }).join("");
+  var banner = document.getElementById("alertBanner");
+  if (ui.alertFilter) {
+    banner.classList.add("on");
+    var n = alerts.filter(function (a) { return a.type === ui.alertFilter; }).length;
+    document.getElementById("alertBannerText").textContent =
+      "而家睇緊：" + ALERT_TYPE_LABELS[ui.alertFilter] + "（" + n + " 筆）";
+  } else banner.classList.remove("on");
+}
+function renderAlertList(alerts) {
+  var box = document.getElementById("alertList");
+  var list = ui.alertFilter ? alerts.filter(function (a) { return a.type === ui.alertFilter; }) : alerts;
+  if (list.length === 0) {
+    box.innerHTML = '<p class="dim small" style="margin:10px 0 0">' +
+      (ui.alertFilter ? "呢個分類暫時冇需要跟進嘅產品。" : "暫時冇需要跟進嘅產品。") + "</p>";
+    return;
+  }
+  box.innerHTML = list.map(function (a) {
+    var t = trades.find(function (x) { return x.id === a.id; });
+    var who = t ? esc(t.clientName) + " · " + esc(t.issuer) + " " + esc(t.product) : "";
+    return '<div class="alert-item"><button data-action="goto-trade" data-id="' + a.id + '">' +
+      '<span class="badge ' + a.cls + '">' + a.label + "</span> " +
+      "<b>" + who + "</b><br><span class='dim'>" + esc(a.message) + "</span></button></div>";
+  }).join("");
+}
+function renderChips(today) {
+  var stages = [["all", "全部"]];
+  Object.keys(LIFECYCLE_META).forEach(function (k) { stages.push([k, LIFECYCLE_META[k].label]); });
+  document.getElementById("lifeChips").innerHTML = stages.map(function (s) {
+    var n = s[0] === "all" ? trades.length
+      : trades.filter(function (t) { return lifecycleOf(t, today).stage === s[0]; }).length;
+    return '<button class="chip' + (ui.lifecycle === s[0] ? " sel" : "") +
+      '" data-action="chip" data-stage="' + s[0] + '">' + s[1] + " (" + n + ")</button>";
+  }).join("");
+}
+function renderCcy(today) {
+  var box = document.getElementById("ccySummary");
+  if (trades.length === 0) { box.innerHTML = '<p class="dim small" style="margin:0">未有記錄。</p>'; return; }
+  var byCcy = {};
+  trades.forEach(function (t) {
+    var st = excelStatusOf(t, today);
+    if (!byCcy[t.currency]) byCcy[t.currency] = { count: 0, total: 0, byStatus: {} };
+    byCcy[t.currency].count++;
+    if (t.notional != null) byCcy[t.currency].total += t.notional;
+    byCcy[t.currency].byStatus[st] = (byCcy[t.currency].byStatus[st] || 0) + (t.notional || 0);
+  });
+  var rows = Object.keys(byCcy).sort().map(function (c) {
+    var d = byCcy[c];
+    var detail = Object.keys(d.byStatus).map(function (s) {
+      return esc(s) + "：" + fmtMoney(d.byStatus[s]);
+    }).join(" · ");
+    return "<tr><td><b>" + c + "</b>（" + d.count + " 筆）</td><td class='num'>" + fmtMoney(d.total) +
+      "</td></tr>" + '<tr><td colspan="2" class="dim small" style="border-top:none;padding-top:0">' + detail + "</td></tr>";
+  }).join("");
+  box.innerHTML = '<table class="ccy-table"><tr><th>貨幣</th><th>總金額</th></tr>' + rows + "</table>";
+}
+function filteredTrades(today) {
+  var q = ui.q.trim().toLowerCase();
+  return trades.filter(function (t) {
+    if (ui.lifecycle !== "all" && lifecycleOf(t, today).stage !== ui.lifecycle) return false;
+    if (!q) return true;
+    var hay = [t.clientName, t.issuer, t.issuerCode || "", t.rmName || "", t.product,
+      t.basket.map(function (u) { return u.code; }).join(" ")].join(" ").toLowerCase();
+    return hay.indexOf(q) >= 0;
+  }).sort(function (a, b) { return a.tradeDate < b.tradeDate ? 1 : -1; });
+}
+function renderList(today) {
+  var box = document.getElementById("tradeList");
+  if (trades.length === 0) {
+    box.innerHTML = '<div class="card empty">暫時未有記錄。<br>撳「＋ 新增記錄」開始，或者喺下面備份區匯入你之前嘅備份檔。</div>';
+    return;
+  }
+  var list = filteredTrades(today);
+  if (list.length === 0) {
+    box.innerHTML = '<div class="card empty">冇符合條件嘅記錄。</div>';
+    return;
+  }
+  box.innerHTML = list.map(function (t) { return tradeCard(t, today); }).join("");
+}
+
+function dateRow(label, iso, today, showDays) {
+  if (!iso) return "<div><span>" + label + "</span>—</div>";
+  var extra = "";
+  if (showDays && today) {
+    var d = daysBetweenISO(today, iso);
+    extra = d > 0 ? "（仲有 " + d + " 日）" : d === 0 ? "（今日）" : "（已過 " + (-d) + " 日）";
+  }
+  return "<div><span>" + label + "</span>" + iso + extra + "</div>";
+}
+function tradeCard(t, today) {
+  var life = lifecycleOf(t, today);
+  var meta = LIFECYCLE_META[life.stage];
+  var xStatus = excelStatusOf(t, today);
+  var comp = comparableOfTrade(t);
+  var tenor = tenorDetailOf(t);
+  var ki = hasKI(t);
+  var worst = worstEntryOf(t);
+
+  var head = '<div class="card-head"><span class="code">' + esc(t.issuerCode || "（未填發行商編號）") + "</span>" +
+    '<span class="badge b-dim">' + esc(t.product) + "</span>" +
+    '<span class="who">' + esc(t.clientName) + " · " + esc(t.issuer) + " · RM " + esc(t.rmName || "—") + "</span>" +
+    '<span class="spacer"></span>' +
+    '<span class="badge ' + meta.cls + '">' + meta.label + "</span>" +
+    '<span class="badge b-dim">' + esc(xStatus) + "</span>" +
+    (t.notional == null ? '<span class="badge b-red">待補金額</span>' : "") + "</div>";
+
+  /* details table: one column per underlying */
+  var colHead = "<tr><th></th>" + t.basket.map(function (u) {
+    return '<td class="sym">' + esc(u.code) + "</td>";
+  }).join("") + "</tr>";
+  var nameRow = "<tr><th></th>" + t.basket.map(function (u) {
+    return '<td class="nm">' + esc(u.stockName || "") + "</td>";
+  }).join("") + "</tr>";
+  function row(label, cells) {
+    return "<tr><td>" + label + "</td>" + cells.join("") + "</tr>";
+  }
+  var closeRow = row("最新收市價", t.basket.map(function (u) {
+    var chg = u.closeChangePercent != null ? '<span class="sub ' + (u.closeChangePercent >= 0 ? "up" : "down") + '">' + fmtPct(u.closeChangePercent) + "</span>" : "";
+    var dt = u.closeDate ? '<span class="sub">' + u.closeDate + "</span>" : "";
+    return "<td class='num'><b>" + fmtPrice(u.closePrice) + "</b>" + chg + dt + "</td>";
+  }));
+  var initRow = row("期初價 Initial Spot", t.basket.map(function (u) {
+    if (u.initialPrice == null && u.initialPricePending)
+      return "<td>待更新<span class='sub'>Trade Date 收市價未出</span></td>";
+    var src = "";
+    if (u.initialPrice != null && u.initialPriceDate)
+      src = u.initialPriceDate === t.tradeDate
+        ? "<span class='sub'>" + u.initialPriceDate + "（Trade Date 當日）</span>"
+        : "<span class='sub'>" + u.initialPriceDate + "（Trade Date 非交易日，用之前最近交易日）</span>";
+    return "<td class='num'>" + fmtPrice(u.initialPrice) + src + "</td>";
+  }));
+  var koRow = row(t.product === "PBE" ? "Coupon Barrier 價" : "KO 障礙價（" + fmtRate(callBarrierOf(t)) + "）", t.basket.map(function (u) {
+    var p = t.product === "PBE"
+      ? (u.initialPrice != null && t.couponBarrier != null ? (u.initialPrice * t.couponBarrier) / 100 : null)
+      : callPriceOf(t, u);
+    if (p == null) return "<td>—</td>";
+    var pct = u.closePrice != null ? (u.closePrice / p) * 100 : null;
+    var cls = u.koHit && t.product !== "PBE" ? ' class="num up"' : ' class="num"';
+    return "<td" + cls + "><b>" + fmtPrice(p) + "</b>" +
+      (pct != null ? "<span class='sub'>收市 " + pct.toFixed(2) + "%</span>" : "") +
+      (u.koHit && t.product !== "PBE" ? "<span class='sub up'>曾到 KO" + (u.koHitDate ? " " + u.koHitDate : "") + "</span>" : "") + "</td>";
+  }));
+  var strikeRow = row("接貨價 Strike（" + fmtRate(t.strikeRatio) + "）", t.basket.map(function (u) {
+    var p = strikePriceOf(t, u);
+    if (p == null) return "<td>—</td>";
+    var pct = u.closePrice != null && u.initialPrice != null ? (u.closePrice / u.initialPrice) * 100 : null;
+    var hit = u.closePrice != null && u.closePrice <= p;
+    return "<td class='num" + (hit ? " down" : "") + "'><b>" + fmtPrice(p) + "</b>" +
+      (pct != null ? "<span class='sub'>收市/期初 " + pct.toFixed(2) + "%</span>" : "") + "</td>";
+  }));
+  var kiRow = ki ? row("KI 障礙價（" + fmtRate(t.kiLevel) + "）", t.basket.map(function (u) {
+    var p = ekiPriceOf(t, u);
+    if (p == null) return "<td>—</td>";
+    var pct = u.closePrice != null ? (u.closePrice / p) * 100 : null;
+    var hit = u.closePrice != null && u.closePrice <= p;
+    return "<td class='num" + (hit ? " down" : "") + "'><b>" + fmtPrice(p) + "</b>" +
+      (pct != null ? "<span class='sub'>收市 " + pct.toFixed(2) + "%</span>" : "") + "</td>";
+  })) : "";
+  var table = '<table class="details">' + colHead + nameRow + closeRow + initRow + koRow + strikeRow + kiRow + "</table>";
+
+  var dates = '<div class="kv">' +
+    dateRow("Trade Date", t.tradeDate, null, false) +
+    dateRow("Issue Date", t.issueDate, null, false) +
+    dateRow(t.product === "PBE" ? "Call Date" : "Call Date（Commencement）", t.product === "PBE" ? null : t.callCommencementDate, null, false) +
+    dateRow("Expiry Date", t.maturityDate, today, true) +
+    dateRow("Settlement Date", t.settlementDate, today, true) +
+    "<div><span>KO / Barrier 類型</span>" +
+      (t.product === "PBE" ? "Call Barrier " + fmtRate(t.callBarrier) : esc(KO_LABELS[t.koType] || "—") + " · KO " + fmtRate(t.koLevel)) +
+      " / " + (ki ? esc(t.kiType) + " " + fmtRate(t.kiLevel) : "無 KI") + "</div>" +
+    "</div>";
+
+  var mi = monthlyInterestOf(t), tr = totalReturnOf(t), fee = feeAmountOf(t);
+  var acc = accruedCouponOf(t, today);
+  var figs = '<div class="kv">' +
+    "<div><span>Tenor（自動計）</span>" + (tenor ? fmtTenor(tenor) + (tenor.startIsFallback ? "（由 Trade Date 起計）" : "") : "—") + "</div>" +
+    "<div><span>" + (t.product === "PBE" ? "Flat Coupon 下限票息率" : "票息率 Coupon") + "</span>" + fmtRate(t.couponRate) +
+      (t.couponRate != null ? "（每月 " + (t.couponRate / 12).toFixed(2) + "%）" : "") + "</div>" +
+    "<div><span>本金 Principal</span>" + (t.notional == null ? "待補金額" : esc(t.currency) + " " + fmtMoney(t.notional)) + "</div>" +
+    "<div><span>每月利息 Monthly Interest</span>" + (mi == null ? "N/A" : fmtMoney(mi)) + "</div>" +
+    "<div><span>總回報 Total Return</span>" + (tr == null ? "—" : fmtMoney(tr)) + "</div>" +
+    "<div><span>Fee</span>" + (t.feeRate == null ? "—" : fmtRate(t.feeRate) + (fee != null ? "（" + fmtMoney(fee) + "）" : "")) + "</div>" +
+    (acc ? "<div><span>累計票息（Actual/365，至 " + acc.end + "）</span>" + fmtMoney(acc.amount) + "（" + acc.days + " 日）</div>" : "") +
+    (worst ? "<div><span>Worst Performer</span>" + esc(worst.entry.code) + " " + fmtRate(worst.perf) + " of initial</div>" : "") +
+    "</div>";
+
+  var pbe = "";
+  if (t.product === "PBE") {
+    var due = pbeTotalDueOf(t, today);
+    pbe = '<div class="kv">' +
+      "<div><span>實際回報 Actual Return</span>" + (t.actualReturnRate == null ? "未定" : fmtRate(t.actualReturnRate)) + "</div>" +
+      (due ? "<div><span>到期總額 Total Due</span>" + fmtMoney(due.total) + "</div>" : "") + "</div>";
+  }
+
+  var flagHtml = comp.flag && comp.info
+    ? '<p class="reason">Comparable Products Flag：<b class="gold">' + comp.flag + "</b> — " + esc(comp.info[0]) +
+      (comp.info[1] ? "<br>" + esc(comp.info[1]) : "") + (comp.info[2] ? "<br>" + esc(comp.info[2]) : "") + "</p>"
+    : '<p class="reason">Comparable Products Flag：未能識別（此組合不在 Excel 對照表 E01–E31 之內）</p>';
+
+  var actions = '<div class="card-actions">' +
+    '<button class="btn sm" data-action="edit-trade" data-id="' + t.id + '">編輯</button>' +
+    '<button class="btn sm" data-action="update-price" data-id="' + t.id + '">更新收市價</button>' +
+    '<button class="btn sm danger" data-action="delete-trade" data-id="' + t.id + '">刪除</button></div>';
+
+  return '<article class="card" id="card-' + t.id + '">' + head + table + dates + figs + pbe +
+    flagHtml + '<p class="reason">' + esc(life.reason) + "</p>" +
+    (t.notes ? '<p class="reason">備註：' + esc(t.notes) + "</p>" : "") + actions + "</article>";
+}
+
+/* ================= form ================= */
+function blankDraft() {
+  return {
+    id: null, clientName: "", tradeDate: todayISO(), issuer: "BNP", product: "FCN",
+    market: "HK", underlying: "", stockName: "", currency: "HKD", notional: 1000000,
+    maturityDate: addMonthsISO(todayISO(), 12), fixingDate: null, issueDate: null,
+    callCommencementDate: null, callDate: null, settlementDate: null, rmName: "",
+    issuerCode: "", strikeRatio: null, couponRate: null, initialPrice: null,
+    feeRate: null, feeUnit: "%", couponBarrier: null, callBarrier: null,
+    actualReturnRate: null, koType: "Daily", koLevel: null, kiType: "None", kiLevel: null,
+    status: "active", notes: "",
+    basket: [{ code: "", market: "HK", stockName: "", initialPrice: null, initialPriceDate: null,
+      initialPricePending: false, closePrice: null, closeChange: null, closeChangePercent: null,
+      closeDate: null, koHit: false, koHitDate: null, high52: null, low52: null }]
+  };
+}
+function draftFromTrade(t) {
+  var d = JSON.parse(JSON.stringify(t));
+  return d;
+}
+function options(list, current, labels) {
+  return list.map(function (v) {
+    return '<option value="' + esc(v) + '"' + (v === current ? " selected" : "") + ">" +
+      esc(labels ? labels[v] : v) + "</option>";
+  }).join("");
+}
+function fInput(id, label, value, attrs) {
+  return '<label class="f"><span>' + label + '</span><input id="' + id + '" aria-label="' + esc(label) + '" value="' +
+    esc(value == null ? "" : value) + '" ' + (attrs || "") + " /></label>";
+}
+function fDate(id, label, value) {
+  return '<label class="f"><span>' + label + '</span><input id="' + id + '" aria-label="' + esc(label) + '" type="date" value="' +
+    esc(value || "") + '" /></label>';
+}
+function fSelect(id, label, opts) {
+  return '<label class="f"><span>' + label + '</span><select id="' + id + '" aria-label="' + esc(label) + '">' + opts + "</select></label>";
+}
+function basketFieldset(u, i) {
+  var n = i + 1;
+  return '<fieldset><legend>相關股票 ' + n + "</legend>" +
+    '<div class="fgrid">' +
+    fSelect("b-market-" + i, "市場", options(["HK", "US"], u.market)) +
+    fInput("b-code-" + i, "代號（港股如 0700，美股如 AAPL）", u.code) +
+    fInput("b-name-" + i, "股票名稱", u.stockName || "") +
+    fInput("b-init-" + i, "Issue price（Trade Date 收市價）", u.initialPrice, 'inputmode="decimal"') +
+    fInput("b-initdate-" + i, "Issue price 來源日期（自動填入先有）", u.initialPriceDate || "", "readonly") +
+    fInput("b-close-" + i, "最新收市價", u.closePrice, 'inputmode="decimal"') +
+    fInput("b-chgpct-" + i, "收市升跌 %", u.closeChangePercent, 'inputmode="decimal"') +
+    fDate("b-closedate-" + i, "收市價日期", u.closeDate) +
+    "</div>" +
+    '<label class="checkline"><input type="checkbox" id="b-pending-' + i + '"' + (u.initialPricePending ? " checked" : "") +
+      " /> Issue price 待更新（Trade Date 收市價未出，唔好用其他日子嘅價頂住）</label>" +
+    '<label class="checkline"><input type="checkbox" id="b-kohit-' + i + '"' + (u.koHit ? " checked" : "") +
+      " /> 曾到過 KO 障礙（Memory Daily 記憶）</label>" +
+    '<div class="fgrid">' + fDate("b-kohitdate-" + i, "首次到 KO 日期", u.koHitDate) + "</div>" +
+    (i > 0 ? '<button class="btn sm danger" data-action="remove-stock" data-i="' + i + '">移除呢隻股票</button>' : "") +
+    "</fieldset>";
+}
+function openForm(draft) {
+  editingId = draft.id;
+  document.getElementById("formTitle").textContent = draft.id ? "編輯記錄" : "新增記錄";
+  var isPbe = draft.product === "PBE";
+  var html =
+    '<fieldset><legend>基本資料</legend><div class="fgrid">' +
+    fInput("f-client", "客戶 Customer", draft.clientName) +
+    fInput("f-rm", "RM", draft.rmName) +
+    fSelect("f-issuer", "發行商 Issuer", options(ISSUERS, draft.issuer)) +
+    fInput("f-issuercode", "發行商編號 Issuer Code", draft.issuerCode) +
+    fSelect("f-product", "產品 Product", options(PRODUCTS, draft.product)) +
+    fSelect("f-ccy", "貨幣 CCY（只有 CNH，冇 CNY）", options(CURRENCIES, draft.currency)) +
+    fInput("f-notional", "金額 Amount（可留空＝待補金額）", draft.notional == null ? "" : Number(draft.notional).toLocaleString("en-HK"), 'inputmode="numeric"') +
+    fInput("f-coupon", "Coupon / Flat Coupon %（儲存時自動向上調整）", draft.couponRate, 'inputmode="decimal"') +
+    fInput("f-fee", "Fee %（百分比，唔係 bp）", draft.feeRate, 'inputmode="decimal"') +
+    fSelect("f-status", "事件記錄（俾 Lifecycle 自動識別用）", STATUSES.map(function (s) {
+      return '<option value="' + s.v + '"' + (s.v === draft.status ? " selected" : "") + ">" + s.label + "</option>";
+    }).join("")) +
+    "</div></fieldset>" +
+
+    '<fieldset><legend>日期（Tenor 會自動計）</legend><div class="fgrid">' +
+    fDate("f-tradedate", "Trade Date", draft.tradeDate) +
+    fDate("f-issuedate", "Issue Date", draft.issueDate) +
+    fDate("f-callcomm", "Call Date（Call Commencement）", draft.callCommencementDate) +
+    fDate("f-calldate", "實際贖回日 Actual Call Date（冇就留空）", draft.callDate) +
+    fDate("f-expiry", "Expiry Date", draft.maturityDate) +
+    fDate("f-settle", "Settlement Date", draft.settlementDate) +
+    fDate("f-fixing", "Fixing Date（冇就留空）", draft.fixingDate) +
+    '</div><div class="preview" id="tenorPreview"></div></fieldset>' +
+
+    '<fieldset><legend>障礙水平（% of 期初價）</legend><div class="fgrid">' +
+    (isPbe ? "" : fSelect("f-kotype", "KO 類型 Call type", options(KO_TYPES, draft.koType, KO_LABELS))) +
+    (isPbe ? "" : fInput("f-kolevel", "KO 水平 %", draft.koLevel, 'inputmode="decimal"')) +
+    fInput("f-strike", "Strike %（接貨價）", draft.strikeRatio, 'inputmode="decimal"') +
+    fSelect("f-kitype", "KI 類型", options(KI_TYPES, draft.kiType, KI_LABELS)) +
+    fInput("f-kilevel", "KI 水平 %（None 或 0 ＝ 無 KI）", draft.kiLevel, 'inputmode="decimal"') +
+    (isPbe ? fInput("f-couponbarrier", "Coupon Barrier %（PBE）", draft.couponBarrier, 'inputmode="decimal"') : "") +
+    (isPbe ? fInput("f-callbarrier", "Call Barrier %（PBE）", draft.callBarrier, 'inputmode="decimal"') : "") +
+    (isPbe ? fInput("f-actualreturn", "實際回報 %（PBE，未定就留空）", draft.actualReturnRate, 'inputmode="decimal"') : "") +
+    '</div><div class="preview" id="flagPreview"></div></fieldset>' +
+
+    '<div id="basketBox">' + draft.basket.map(basketFieldset).join("") + "</div>" +
+    '<div class="fileline"><button class="btn sm" data-action="add-stock">＋ 加股票（最多 4 隻）</button></div>' +
+
+    '<fieldset><legend>備註</legend><label class="f"><span>Notes</span>' +
+    '<textarea id="f-notes" rows="2" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface)">' +
+    esc(draft.notes || "") + "</textarea></label></fieldset>" +
+    '<div class="preview" id="figPreview"></div>';
+
+  document.getElementById("formBody").innerHTML = html;
+  document.getElementById("formOverlay").classList.add("on");
+  document.getElementById("formOverlay").scrollTop = 0;
+  refreshFormPreviews();
+}
+function closeForm() {
+  document.getElementById("formOverlay").classList.remove("on");
+  editingId = null;
+}
+function num(id) {
+  var el = document.getElementById(id);
+  if (!el) return null;
+  var v = String(el.value).replace(/,/g, "").trim();
+  if (v === "") return null;
+  var n = Number(v);
+  return isNaN(n) ? null : n;
+}
+function str(id) {
+  var el = document.getElementById(id);
+  return el ? String(el.value).trim() : "";
+}
+function dateVal(id) { var v = str(id); return v === "" ? null : v; }
+function readBasketFromForm() {
+  var out = [];
+  var i = 0;
+  while (document.getElementById("b-code-" + i)) {
+    var code = str("b-code-" + i).toUpperCase();
+    var init = num("b-init-" + i);
+    var pending = document.getElementById("b-pending-" + i).checked;
+    if (pending) init = null;
+    out.push({
+      code: code, market: str("b-market-" + i), stockName: str("b-name-" + i),
+      initialPrice: init,
+      initialPriceDate: init != null ? (str("b-initdate-" + i) || null) : null,
+      initialPricePending: pending,
+      closePrice: num("b-close-" + i), closeChange: null,
+      closeChangePercent: num("b-chgpct-" + i), closeDate: dateVal("b-closedate-" + i),
+      koHit: document.getElementById("b-kohit-" + i).checked,
+      koHitDate: dateVal("b-kohitdate-" + i), high52: null, low52: null
+    });
+    i++;
+  }
+  return out;
+}
+function readFormDraft() {
+  var old = editingId ? trades.find(function (t) { return t.id === editingId; }) : null;
+  var basket = readBasketFromForm();
+  /* preserve stored quote extras (52wk, closeChange) for matching codes */
+  if (old) {
+    basket.forEach(function (b) {
+      var key = b.code.replace(/^0+(?=\d)/, "");
+      var match = old.basket.find(function (o) {
+        return o.code.replace(/^0+(?=\d)/, "") === key && o.market === b.market;
+      });
+      if (match) {
+        if (b.high52 == null) b.high52 = match.high52;
+        if (b.low52 == null) b.low52 = match.low52;
+        if (b.closeChange == null) b.closeChange = match.closeChange;
+        if (b.initialPrice != null && match.initialPrice === b.initialPrice && b.initialPriceDate == null)
+          b.initialPriceDate = match.initialPriceDate;
+      }
+    });
+  }
+  var first = basket[0] || { code: "", market: "HK", initialPrice: null };
+  return {
+    id: editingId, clientName: str("f-client"), rmName: str("f-rm"),
+    issuer: str("f-issuer"), issuerCode: str("f-issuercode") || null,
+    product: str("f-product"), currency: str("f-ccy") === "CNY" ? "CNH" : str("f-ccy"),
+    notional: num("f-notional"), couponRate: num("f-coupon"), feeRate: num("f-fee"),
+    feeUnit: "%", status: str("f-status"),
+    tradeDate: dateVal("f-tradedate") || todayISO(), issueDate: dateVal("f-issuedate"),
+    callCommencementDate: dateVal("f-callcomm"), callDate: dateVal("f-calldate"),
+    maturityDate: dateVal("f-expiry"), settlementDate: dateVal("f-settle"),
+    fixingDate: dateVal("f-fixing"),
+    koType: document.getElementById("f-kotype") ? str("f-kotype") : null,
+    koLevel: document.getElementById("f-kolevel") ? num("f-kolevel") : null,
+    strikeRatio: num("f-strike"), kiType: str("f-kitype"), kiLevel: num("f-kilevel"),
+    couponBarrier: document.getElementById("f-couponbarrier") ? num("f-couponbarrier") : (old ? old.couponBarrier : null),
+    callBarrier: document.getElementById("f-callbarrier") ? num("f-callbarrier") : (old ? old.callBarrier : null),
+    actualReturnRate: document.getElementById("f-actualreturn") ? num("f-actualreturn") : (old ? old.actualReturnRate : null),
+    notes: str("f-notes"), basket: basket,
+    market: first.market, underlying: first.code, stockName: first.stockName || "",
+    initialPrice: first.initialPrice
+  };
+}
+function refreshFormPreviews() {
+  var d = readFormDraft();
+  var tenor = tenorDetailOf(d);
+  var tp = document.getElementById("tenorPreview");
+  if (tp) tp.innerHTML = tenor
+    ? "Tenor（自動計）：<b>" + fmtTenor(tenor) + "</b> — 由 " + (d.issueDate || d.tradeDate) +
+      (d.issueDate ? "" : "（未填 Issue Date，用 Trade Date）") + " 計到 Expiry " + d.maturityDate +
+      "；唔足一個月嘅 " + tenor.remainderDays + " 日唔會當一個月，亦唔會四捨五入。"
+    : "Tenor：填好 Issue Date（或 Trade Date）同 Expiry Date 之後自動計。";
+  var comp = comparableOfTrade(d);
+  var fp = document.getElementById("flagPreview");
+  if (fp) fp.innerHTML = comp.flag
+    ? "Comparable Products Flag（自動識別）：<b class='gold'>" + comp.flag + "</b> — " + esc(comp.info[0])
+    : "Comparable Products Flag：未能識別（此組合不在 Excel 對照表 E01–E31 之內，唔會估一個出嚟）。";
+  var fg = document.getElementById("figPreview");
+  if (fg) {
+    var lines = d.basket.filter(function (u) { return u.code; }).map(function (u) {
+      var call = callPriceOf(d, u), strike = strikePriceOf(d, u), eki = ekiPriceOf(d, u);
+      return esc(u.code) + "：Call " + fmtPrice(call) + " · 接貨 " + fmtPrice(strike) +
+        (eki != null ? " · EKI " + fmtPrice(eki) : " · 無 KI");
+    });
+    var mi = monthlyInterestOf(d), tr = totalReturnOf(d);
+    fg.innerHTML = "<b>每隻股票嘅衍生價（按上面水平自動計）</b><br>" +
+      (lines.length ? lines.join("<br>") : "填好股票代號同意初價之後顯示。") +
+      "<br>每月利息：" + (mi == null ? "N/A" : fmtMoney(mi)) + " · 總回報：" + (tr == null ? "—" : fmtMoney(tr)) +
+      (d.couponRate != null ? "<br>Coupon 儲存時會向上調整為 " + fmtRate(roundCouponUp(d.couponRate)) + "（÷12 後啱好兩位小數）" : "");
+  }
+}
+function saveTrade() {
+  var d = readFormDraft();
+  if (!d.clientName) { toast("請填客戶名。", true); return; }
+  if (d.basket.length === 0 || !d.basket[0].code) { toast("請填至少一隻相關股票代號。", true); return; }
+  if (d.basket.some(function (u) { return !u.code; })) { toast("每隻股票都要填代號，唔要嘅請移除。", true); return; }
+  if (d.notional != null && d.notional <= 0) { toast("金額要大過 0，或者留空做待補金額。", true); return; }
+  if (d.couponRate != null) d.couponRate = Math.round(roundCouponUp(d.couponRate) * 100) / 100;
+  /* auto koHit memory: latest close at/above KO price marks the hit */
+  d.basket.forEach(function (u) {
+    var call = callPriceOf(d, u);
+    if (call != null && u.closePrice != null && u.closePrice >= call && !u.koHit) {
+      u.koHit = true;
+      if (!u.koHitDate) u.koHitDate = u.closeDate || todayISO();
+    }
+  });
+  if (editingId) {
+    var idx = trades.findIndex(function (t) { return t.id === editingId; });
+    if (idx >= 0) trades[idx] = d;
+    toast("已更新記錄。");
+  } else {
+    d.id = uid();
+    trades.push(d);
+    toast("已新增記錄。");
+  }
+  persist(); closeForm(); render();
+}
+
+/* ================= price update / delete / tutorial ================= */
+var priceTradeId = null;
+function openPriceUpdate(id) {
+  var t = trades.find(function (x) { return x.id === id; });
+  if (!t) return;
+  priceTradeId = id;
+  var rows = t.basket.map(function (u, i) {
+    return '<fieldset><legend>' + esc(u.code) + " " + esc(u.stockName || "") + "</legend>" +
+      '<div class="fgrid">' +
+      fInput("p-close-" + i, "最新收市價", u.closePrice, 'inputmode="decimal"') +
+      fInput("p-chg-" + i, "升跌 %", u.closeChangePercent, 'inputmode="decimal"') +
+      fDate("p-date-" + i, "收市日期", u.closeDate || todayISO()) +
+      fInput("p-init-" + i, "Issue price（待更新嗰陣喺度填返 Trade Date 收市價）", u.initialPrice, 'inputmode="decimal"') +
+      "</div></fieldset>";
+  }).join("");
+  openModal("<h3>更新收市價 — " + esc(t.clientName) + " · " + esc(t.issuerCode || "") + "</h3>" + rows +
+    '<p class="small dim">收市價去到 KO 障礙價嗰陣會自動記低「曾到 KO」（Memory Daily 用）。Issue price 一經填好就唔會再被覆寫。</p>' +
+    '<div class="fileline"><button class="btn primary" data-action="save-price">儲存收市價</button>' +
+    '<button class="btn" data-action="close-modal">取消</button></div>');
+}
+function savePrice() {
+  var t = trades.find(function (x) { return x.id === priceTradeId; });
+  if (!t) return;
+  t.basket.forEach(function (u, i) {
+    var c = num("p-close-" + i);
+    if (c != null) u.closePrice = c;
+    var chg = num("p-chg-" + i);
+    if (document.getElementById("p-chg-" + i).value !== "") u.closeChangePercent = chg;
+    var dt = dateVal("p-date-" + i);
+    if (c != null && dt) u.closeDate = dt;
+    var init = num("p-init-" + i);
+    if (init != null && u.initialPrice == null) {
+      u.initialPrice = init;
+      u.initialPricePending = false;
+      u.initialPriceDate = t.tradeDate;
+    }
+    var call = callPriceOf(t, u);
+    if (call != null && u.closePrice != null && u.closePrice >= call && !u.koHit) {
+      u.koHit = true;
+      if (!u.koHitDate) u.koHitDate = u.closeDate || todayISO();
+    }
+  });
+  var first = t.basket[0];
+  if (first) { t.initialPrice = first.initialPrice; }
+  persist(); closeModal(); render();
+  toast("收市價已更新，狀態同提醒已重新計過。");
+}
+function askDelete(id) {
+  var t = trades.find(function (x) { return x.id === id; });
+  if (!t) return;
+  openModal("<h3>刪除記錄？</h3><p>" + esc(t.clientName) + " · " + esc(t.issuer) + " " + esc(t.product) +
+    " · " + esc(t.issuerCode || "") + "<br>刪除之後冇得復原（除非你有匯出備份）。</p>" +
+    '<div class="fileline"><button class="btn danger" data-action="confirm-delete" data-id="' + id + '">確認刪除</button>' +
+    '<button class="btn" data-action="close-modal">取消</button></div>');
+}
+function openTutorial() {
+  var installed = isStandaloneApp();
+  var embedded = isEmbeddedFrame() && !installed;
+  var body;
+  if (installed) {
+    body = "<p><b>你已經加咗喇</b> — 你而家就係由主畫面開緊呢個 app。</p>";
+  } else if (embedded) {
+    body = '<p><b>第一步要做啱，唔係會加錯咗 Muse：</b></p>' +
+      "<p>你而家喺 Muse 入面開緊嵌入版。喺呢度「加入主畫面」，iPhone 只會認到 Muse——名稱會係「Muse」、灰色 M 圖示、網址係 muse.ai，撳入去只會開 Muse 首頁，唔係 ELI 記錄。</p>" +
+      '<ol class="steps">' +
+      "<li>撳下面「用完整頁面開啟」，等 ELI 記錄變成 Safari 嘅頂層頁面。</li>" +
+      "<li>去到完整頁面之後，先撳 Safari 底部中間嘅 <b>分享</b> 掣（向上箭嘴嗰個），碌落去撳 <b>「加入主畫面」</b>。</li>" +
+      "<li>加入之前睇清楚確認畫面：圖示應該係<b>深藍色底、金色「ELI」字</b>，名稱係<b>「ELI 記錄」</b>。如果見到灰色 M、「Muse」或者網址得 muse.ai，即係加錯咗外框——即刻撳左上角 ✕ 取消，唔好撳「加入」。</li>" +
+      "<li>確認啱先撳右上角 <b>「加入」</b>。之後喺主畫面撳「ELI 記錄」圖示，就會直接開返 ELI 記錄。</li></ol>" +
+      '<div class="fileline"><a class="btn goldbtn" href="." target="_top">用完整頁面開啟 ELI 記錄</a></div>' +
+      '<p class="small dim">留意：呢個 app 要有網絡先開到；你嘅記錄存喺呢部電話，加入主畫面唔會影響已存嘅記錄。</p>';
+  } else {
+    body = '<ol class="steps">' +
+      "<li>確認你係用 <b>Safari</b> 開緊呢個完整頁面（唔好用其他 app 入面嘅內置瀏覽器）。</li>" +
+      "<li>撳 Safari 底部中間嘅 <b>分享</b> 掣（向上箭嘴嗰個）。</li>" +
+      "<li>喺選單碌落去，撳 <b>「加入主畫面」</b>。</li>" +
+      "<li>加入之前睇清楚確認畫面：圖示應該係<b>深藍色底、金色「ELI」字</b>，名稱係<b>「ELI 記錄」</b>。如果見到灰色 M、「Muse」或者網址得 muse.ai，即係你開緊嘅係 Muse 外框——即刻撳左上角 ✕ 取消，返去用完整頁面開過。</li>" +
+      "<li>確認啱之後撳右上角 <b>「加入」</b>。之後喺主畫面撳「ELI 記錄」圖示，就會直接開返 ELI 記錄，全螢幕好似真 app 咁用。</li></ol>" +
+      '<p class="small dim">留意：呢個 app 要有網絡先開到；你嘅記錄存喺呢部電話，加入主畫面唔會影響已存嘅記錄。</p>';
+  }
+  openModal("<h3>點樣加入主畫面？（iPhone）</h3>" + body +
+    '<div class="fileline"><button class="btn primary" data-action="close-modal">知道喇</button></div>');
+}
+
+/* ================= export helpers ================= */
+function download(filename, text, mime) {
+  var blob = new Blob([text], { type: mime + ";charset=utf-8" });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
+  setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 400);
+}
+function derivedUnderlyings(t) {
+  return t.basket.map(function (u) {
+    return {
+      code: u.code, market: u.market, stockName: u.stockName || "", currency: t.currency,
+      initialPrice: u.initialPrice, initialPriceDate: u.initialPriceDate,
+      initialPricePending: u.initialPricePending, closePrice: u.closePrice,
+      closeChange: u.closeChange, closeChangePercent: u.closeChangePercent, closeDate: u.closeDate,
+      callPrice: callPriceOf(t, u) || 0, strikePrice: strikePriceOf(t, u) || 0,
+      ekiPrice: ekiPriceOf(t, u) || 0, koHit: u.koHit, koHitDate: u.koHitDate,
+      high52: u.high52, low52: u.low52
+    };
+  });
+}
+function buildBackupJson() {
+  return {
+    app: "ELI 記錄", version: 1, exportedAt: new Date().toISOString(),
+    trades: trades.map(function (t) {
+      var c = JSON.parse(JSON.stringify(t));
+      delete c.id;
+      c.comparableFlag = deriveComparableFlag({
+        product: t.product, koType: t.koType, kiType: t.kiType, kiLevel: t.kiLevel, basketCount: t.basket.length
+      });
+      c.tenorMonths = tenorMonthsOf(t);
+      var f = t.basket[0] || {};
+      c.underlying = f.code || ""; c.stockName = f.stockName || "";
+      c.closePrice = f.closePrice; c.closeChange = f.closeChange;
+      c.closeChangePercent = f.closeChangePercent; c.closeDate = f.closeDate;
+      c.underlyings = derivedUnderlyings(t);
+      return c;
+    })
+  };
+}
+function exportJson() {
+  download("ELI-記錄備份-" + todayISO() + ".json", JSON.stringify(buildBackupJson(), null, 2), "application/json");
+  toast("JSON 備份已匯出，記得存入你自己嘅 Google Drive。如果冇下載到檔案，改用「複製 JSON 備份文字」。");
+}
+/* 下載喺有啲嵌入框會俾瀏覽器封鎖，俾多條路：成份備份出文字，複製走就得。 */
+function showBackupText() {
+  openModal("<h3>JSON 備份文字</h3>" +
+    '<p class="small dim">複製成段文字，貼去任何文件存成 .json 檔就係一份完整備份；' +
+    "匯入嗰陣貼返入備份區「貼上 JSON 備份文字」嗰格就得。</p>" +
+    '<textarea id="copyBox" rows="10" readonly style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface)">' +
+    esc(JSON.stringify(buildBackupJson(), null, 2)) + "</textarea>" +
+    '<div class="fileline"><button class="btn primary" data-action="copy-backup-text">複製全部</button>' +
+    '<button class="btn" data-action="close-modal">關閉</button></div>');
+}
+function copyBackupText() {
+  var box = document.getElementById("copyBox");
+  if (!box) return;
+  box.focus(); box.select();
+  function fallback() {
+    var okCopy = false;
+    try { okCopy = document.execCommand("copy"); } catch (e) { okCopy = false; }
+    toast(okCopy ? "已複製 JSON 備份文字。" : "自動複製唔到，文字已經全選，請手動複製（複製／Copy）。", !okCopy);
+  }
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+    navigator.clipboard.writeText(box.value).then(function () { toast("已複製 JSON 備份文字。"); }, fallback);
+  } else fallback();
+}
+
+/* ================= CSV (Excel ELI data layout) ================= */
+var CSV_BASE = ["RM", "Customer", "Issuer", "Issuer Code", "Product type", "CCY", "Amount",
+  "Coupon / Flat Coupon", "Fee", "Trade Date", "Issue Date", "Call Date", "Expiry Date",
+  "Settlement Date", "Call type", "Call", "Strike price", "EKI"];
+var CSV_TAIL = ["Comparable Products Flag", "Status", "Called?"];
+function csvHeaders(slots) {
+  var h = CSV_BASE.slice();
+  for (var i = 1; i <= slots; i++)
+    h.push("Underlying " + i, "latest price " + i, "Issue price " + i, "Call price " + i, "Strike price " + i, "EKI price " + i);
+  return h.concat(CSV_TAIL);
+}
+function csvCell(v) {
+  if (v == null) return "";
+  var s = String(v);
+  return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function ratioNum(v) { return v == null ? "" : String(Math.round(v * 1e6) / 1e6); }
+function sheetCode(u) { return u.market === "HK" ? u.code.replace(/^0+(?=\d)/, "") : u.code; }
+function exportCsv() {
+  var today = todayISO();
+  var slots = Math.max(4, Math.max.apply(null, trades.map(function (t) { return t.basket.length; }).concat([0])));
+  var lines = [csvHeaders(slots).map(csvCell).join(",")];
+  trades.forEach(function (t) {
+    var callR = t.product === "PBE" ? t.callBarrier : t.koLevel;
+    var ekiR = t.kiType === "None" || t.kiLevel == null ? 0 : t.kiLevel;
+    var cells = [t.rmName || "", t.clientName, t.issuer, t.issuerCode || "",
+      t.product === "PBE" ? "PBE" : "ELI", t.currency,
+      t.notional == null ? "" : t.notional,
+      ratioNum(t.couponRate == null ? null : t.couponRate / 100),
+      ratioNum(t.feeRate == null ? null : t.feeRate / 100),
+      t.tradeDate, t.issueDate || "", t.callCommencementDate || t.callDate || "",
+      t.maturityDate || "", t.settlementDate || "",
+      t.product === "PBE" ? "N/A" : (t.koType === "Memory Daily" ? "Daily Memory" : (t.koType || "")),
+      ratioNum(callR == null ? null : callR / 100),
+      ratioNum(t.strikeRatio == null ? null : t.strikeRatio / 100),
+      ratioNum(ekiR / 100)];
+    for (var i = 0; i < slots; i++) {
+      var u = t.basket[i];
+      if (!u) { cells.push("", "", "", "", "", ""); continue; }
+      cells.push(sheetCode(u),
+        u.closePrice == null ? "" : u.closePrice,
+        u.initialPrice == null ? "" : u.initialPrice,
+        ratioNum(callPriceOf(t, u)), ratioNum(strikePriceOf(t, u)), ratioNum(ekiPriceOf(t, u) || 0));
+    }
+    var comp = comparableOfTrade(t);
+    cells.push(comp.flag || "", excelStatusOf(t, today),
+      (t.status === "ko" || t.callDate) ? "Y" : "N");
+    lines.push(cells.map(csvCell).join(","));
+  });
+  download("ELI-data-" + todayISO() + ".csv", "﻿" + lines.join("\r\n"), "text/csv");
+  toast("CSV 已匯出（Excel「ELI data」格式，一個產品一行）。");
+}
+function parseCsv(text) {
+  var rows = [], row = [], cur = "", inQ = false;
+  text = text.replace(/^﻿/, "");
+  for (var i = 0; i < text.length; i++) {
+    var c = text[i];
+    if (inQ) {
+      if (c === '"') {
+        if (text[i + 1] === '"') { cur += '"'; i++; } else inQ = false;
+      } else cur += c;
+    } else if (c === '"') inQ = true;
+    else if (c === ",") { row.push(cur); cur = ""; }
+    else if (c === "\n") { row.push(cur); rows.push(row); row = []; cur = ""; }
+    else if (c !== "\r") cur += c;
+  }
+  row.push(cur); rows.push(row);
+  return rows.filter(function (r) { return r.some(function (x) { return String(x).trim() !== ""; }); });
+}
+/* fraction (<3) -> percent heuristic for hand-edited sheets */
+function toPercent(v) {
+  if (v == null || v === "") return null;
+  var n = Number(String(v).replace(/%/g, ""));
+  if (isNaN(n)) return null;
+  return Math.abs(n) < 3 ? n * 100 : n;
+}
+function plainNum(v) {
+  if (v == null) return null;
+  var n = Number(String(v).replace(/,/g, "").trim());
+  return isNaN(n) ? null : n;
+}
+var csvPending = null;
+function previewCsv(text) {
+  var rows = parseCsv(text);
+  var headerIdx = -1, headers = null;
+  for (var r = 0; r < Math.min(5, rows.length); r++) {
+    var norm = rows[r].map(function (h) { return String(h).trim().toLowerCase(); });
+    if (norm.indexOf("customer") >= 0 && norm.indexOf("issuer") >= 0) { headerIdx = r; headers = rows[r]; break; }
+  }
+  if (headerIdx < 0) { toast("搵唔到表頭（要有 Customer、Issuer 等欄名），匯入取消。", true); return; }
+  var known = {};
+  CSV_BASE.concat(CSV_TAIL).forEach(function (h) { known[h.toLowerCase()] = true; });
+  var unknown = [], derived = [];
+  headers.forEach(function (h) {
+    var k = String(h).trim().toLowerCase();
+    if (known[k]) return;
+    if (/^(underlying|latest price|issue price|call price|strike price|eki price) \d+$/.test(k)) {
+      if (/^(latest price|call price|strike price|eki price)/.test(k) && derived.indexOf(h) < 0) derived.push(h);
       return;
     }
-    document.getElementById('btnSignout').style.display = 'inline-block';
-    document.getElementById('btnLoad').style.display = 'inline-block';
-    document.getElementById('btnSave').style.display = 'inline-block';
-    setStatus('登入成功');
-    await findOrCreateFile();
-  };
-  if (gapi.client.getToken() == null) tokenClient.requestAccessToken({ prompt:'consent' });
-  else tokenClient.requestAccessToken({ prompt:'' });
-}
-
-function handleSignoutClick(){
-  const t = gapi.client.getToken();
-  if (t){
-    google.accounts.oauth2.revoke(t.access_token);
-    gapi.client.setToken('');
+    if (["principal", "principal amount", "notional", "本金", "投資金額", "investment amount"].indexOf(k) >= 0) return;
+    if (k) unknown.push(h);
+  });
+  function col(row, name) {
+    var idx = headers.findIndex(function (h) { return String(h).trim().toLowerCase() === name.toLowerCase(); });
+    return idx >= 0 ? row[idx] : undefined;
   }
-  eliFileId = null;
-  products = [];
-  render();
-  document.getElementById('btnSignout').style.display = 'none';
-  document.getElementById('btnLoad').style.display = 'none';
-  document.getElementById('btnSave').style.display = 'none';
-  setStatus('已登出');
-  document.getElementById('fileInfo').textContent = '';
-  setDebug('');
-}
-
-async function findOrCreateFile(){
-  try{
-    const res = await gapi.client.drive.files.list({
-      q: `name='${ELI_FILENAME}' and trashed=false`,
-      fields: 'files(id,name,modifiedTime)'
+  function slotCol(row, kind, n) {
+    var idx = headers.findIndex(function (h) { return String(h).trim().toLowerCase() === (kind + " " + n).toLowerCase(); });
+    return idx >= 0 ? row[idx] : undefined;
+  }
+  var parsed = [], autoFilled = 0, pendingCount = 0;
+  rows.slice(headerIdx + 1).forEach(function (row, ri) {
+    var customer = String(col(row, "Customer") || "").trim();
+    var issuerCode = String(col(row, "Issuer Code") || "").trim() || null;
+    var tradeDate = String(col(row, "Trade Date") || "").trim();
+    if (!customer && !issuerCode) return;
+    var errs = [];
+    if (!customer) errs.push("冇客戶名");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(tradeDate)) errs.push("Trade Date 格式唔啱（要 YYYY-MM-DD）");
+    var existing = trades.find(function (t) {
+      return t.issuerCode && issuerCode && t.issuerCode === issuerCode &&
+        t.clientName === customer && t.tradeDate === tradeDate;
     });
-    const files = res.result.files || [];
-    if (files.length){
-      eliFileId = files[0].id;
-      document.getElementById('fileInfo').textContent = `已找到：${files[0].name} (${eliFileId})`;
-      await loadEliData();
-    }else{
-      const file = await gapi.client.drive.files.create({
-        resource: { name: ELI_FILENAME, mimeType: 'application/json' },
-        media: { mimeType:'application/json', body: JSON.stringify({ products:[] }, null, 2) },
-        fields: 'id,name'
-      });
-      eliFileId = file.result.id;
-      document.getElementById('fileInfo').textContent = `已建立：${file.result.name} (${eliFileId})`;
-      products = [];
-      render();
+    /* amount: Amount -> other amount columns -> existing -> pending */
+    var amount = plainNum(col(row, "Amount"));
+    var amountStatus = amount != null && amount > 0 ? "ok" : null, amountNote = "";
+    if (!amountStatus) {
+      var altNames = ["Principal", "Principal Amount", "Notional", "本金", "投資金額", "Investment Amount"];
+      for (var ai = 0; ai < headers.length && !amountStatus; ai++) {
+        var hk = String(headers[ai]).trim().toLowerCase();
+        if (altNames.map(function (x) { return x.toLowerCase(); }).indexOf(hk) >= 0 || hk.indexOf("principal") >= 0 || hk.indexOf("本金") >= 0) {
+          var av = plainNum(row[ai]);
+          if (av != null && av > 0) { amount = av; amountStatus = "fallback"; amountNote = "金額由「" + headers[ai] + "」欄自動補上：" + fmtMoney(av); }
+        }
+      }
+      if (!amountStatus && existing && existing.notional != null) {
+        amount = existing.notional; amountStatus = "existing"; amountNote = "金額沿用現有記錄：" + fmtMoney(amount);
+      }
+      if (!amountStatus) { amount = null; amountStatus = "pending"; amountNote = "冇金額，會照匯入並標示待補金額"; }
     }
-  }catch(e){
-    setStatus('搜尋 / 建立檔案失敗');
-    setDebug(e);
-  }
+    if (amountStatus === "fallback" || amountStatus === "existing") autoFilled++;
+    if (amountStatus === "pending") pendingCount++;
+    var basket = [];
+    for (var s = 1; s <= 8; s++) {
+      var code = String(slotCol(row, "Underlying", s) || "").trim();
+      if (!code) continue;
+      var isHK = /^\d+$/.test(code);
+      basket.push({
+        code: code.toUpperCase(), market: isHK ? "HK" : "US", stockName: "",
+        initialPrice: plainNum(slotCol(row, "Issue price", s)),
+        initialPriceDate: null,
+        initialPricePending: plainNum(slotCol(row, "Issue price", s)) == null,
+        closePrice: plainNum(slotCol(row, "latest price", s)),
+        closeChange: null, closeChangePercent: null, closeDate: null,
+        koHit: false, koHitDate: null, high52: null, low52: null
+      });
+    }
+    if (basket.length === 0) errs.push("冇任何 Underlying 代號");
+    var ekiPct = toPercent(col(row, "EKI"));
+    var prodRaw = String(col(row, "Product type") || "ELI").trim().toUpperCase();
+    var callTypeRaw = String(col(row, "Call type") || "").trim();
+    var ccyRaw = String(col(row, "CCY") || "HKD").trim().toUpperCase();
+    var trade = {
+      id: existing ? existing.id : uid(),
+      clientName: customer, rmName: String(col(row, "RM") || "").trim(),
+      issuer: String(col(row, "Issuer") || "BNP").trim().toUpperCase(),
+      issuerCode: issuerCode, product: prodRaw === "PBE" ? "PBE" : "FCN",
+      currency: ccyRaw === "CNY" ? "CNH" : ccyRaw, notional: amount,
+      couponRate: toPercent(col(row, "Coupon / Flat Coupon")),
+      feeRate: toPercent(col(row, "Fee")), feeUnit: "%",
+      tradeDate: tradeDate, issueDate: String(col(row, "Issue Date") || "").trim() || null,
+      callCommencementDate: String(col(row, "Call Date") || "").trim() || null,
+      callDate: existing ? existing.callDate : null,
+      maturityDate: String(col(row, "Expiry Date") || "").trim() || null,
+      settlementDate: String(col(row, "Settlement Date") || "").trim() || null,
+      fixingDate: existing ? existing.fixingDate : null,
+      koType: callTypeRaw === "Daily Memory" ? "Memory Daily" : (callTypeRaw || "Daily"),
+      koLevel: toPercent(col(row, "Call")),
+      strikeRatio: toPercent(col(row, "Strike price")),
+      kiType: ekiPct != null && ekiPct > 0 ? "EKI" : "None",
+      kiLevel: ekiPct != null && ekiPct > 0 ? ekiPct : null,
+      couponBarrier: existing ? existing.couponBarrier : null,
+      callBarrier: existing ? existing.callBarrier : null,
+      actualReturnRate: existing ? existing.actualReturnRate : null,
+      status: String(col(row, "Called?") || "").trim().toUpperCase() === "Y" ? "ko" : (existing ? existing.status : "active"),
+      notes: existing ? existing.notes : "", basket: basket,
+      market: basket.length ? basket[0].market : "HK",
+      underlying: basket.length ? basket[0].code : "",
+      stockName: "", initialPrice: basket.length ? basket[0].initialPrice : null
+    };
+    parsed.push({ rowNo: headerIdx + ri + 2, trade: errs.length ? null : trade, errors: errs,
+      action: existing ? "更新" : "新增", amountStatus: amountStatus, amountNote: amountNote,
+      label: customer + " · " + (issuerCode || "") + " · " + tradeDate });
+  });
+  csvPending = parsed;
+  var addN = parsed.filter(function (p) { return p.trade && p.action === "新增"; }).length;
+  var updN = parsed.filter(function (p) { return p.trade && p.action === "更新"; }).length;
+  var errN = parsed.filter(function (p) { return !p.trade; }).length;
+  var html = "<h3>CSV 匯入預覽</h3>" +
+    "<p>新增 <b>" + addN + "</b> 筆 · 更新 <b>" + updN + "</b> 筆 · 有問題 <b>" + errN + "</b> 筆" +
+    "<br>金額自動補上：" + autoFilled + " 筆 · 待補金額：" + pendingCount + " 筆</p>" +
+    (unknown.length ? '<p class="small down">唔識嘅欄（會略過）：' + esc(unknown.join("、")) + "</p>" : "") +
+    (derived.length ? '<p class="small dim">以下欄係衍生數字，匯入後會自動重新計，唔會照抄：' + esc(derived.join("、")) + "、Comparable Products Flag、Status</p>" : "") +
+    parsed.map(function (p) {
+      return '<div class="alert-item"><span class="badge ' + (p.trade ? (p.action === "更新" ? "b-blue" : "b-teal") : "b-red") + '">' +
+        (p.trade ? p.action : "跳過") + "</span> 第 " + p.rowNo + " 行 " + esc(p.label) +
+        (p.amountNote ? '<br><span class="dim small">' + esc(p.amountNote) + "</span>" : "") +
+        (p.errors.length ? '<br><span class="down small">' + esc(p.errors.join("；")) + "</span>" : "") + "</div>";
+    }).join("") +
+    '<div class="fileline"><button class="btn primary" data-action="confirm-csv">確認匯入</button>' +
+    '<button class="btn" data-action="close-modal">取消</button></div>';
+  openModal(html);
+}
+function confirmCsv() {
+  if (!csvPending) return;
+  var n = 0;
+  csvPending.forEach(function (p) {
+    if (!p.trade) return;
+    var idx = trades.findIndex(function (t) { return t.id === p.trade.id; });
+    if (idx >= 0) trades[idx] = p.trade; else trades.push(p.trade);
+    n++;
+  });
+  csvPending = null;
+  persist(); closeModal(); render();
+  toast("CSV 匯入完成，共寫入 " + n + " 筆。");
 }
 
-async function loadEliData(){
-  if (!eliFileId){
-    setStatus('未有檔案 ID');
-    return;
-  }
-  try{
-    const res = await gapi.client.drive.files.get({ fileId: eliFileId, alt:'media' });
-    const data = JSON.parse(res.body || '{}');
-    products = Array.isArray(data.products) ? data.products : [];
-    setStatus(`已載入 ${products.length} 筆`);
-    render();
-    setDebug(data);
-  }catch(e){
-    setStatus('讀檔失敗');
-    setDebug(e);
-  }
-}
-
-async function saveToDrive(){
-  if (!eliFileId){
-    setStatus('未有檔案 ID');
-    return;
-  }
-  try{
-    await gapi.client.drive.files.update({
-      fileId: eliFileId,
-      media: { mimeType:'application/json', body: JSON.stringify({ products }, null, 2) }
+/* ================= JSON import ================= */
+function normalizeImported(raw) {
+  var basket = [];
+  if (Array.isArray(raw.basket) && raw.basket.length) {
+    basket = raw.basket.map(function (b) {
+      return {
+        code: String(b.code || "").toUpperCase(), market: b.market || "HK",
+        stockName: b.stockName || "", initialPrice: b.initialPrice != null ? b.initialPrice : null,
+        initialPriceDate: b.initialPriceDate || null,
+        initialPricePending: !!b.initialPricePending || b.initialPrice == null,
+        closePrice: b.closePrice != null ? b.closePrice : null,
+        closeChange: b.closeChange != null ? b.closeChange : null,
+        closeChangePercent: b.closeChangePercent != null ? b.closeChangePercent : null,
+        closeDate: b.closeDate || null, koHit: !!b.koHit, koHitDate: b.koHitDate || null,
+        high52: b.high52 != null ? b.high52 : null, low52: b.low52 != null ? b.low52 : null
+      };
     });
-    setStatus(`已儲存 ${products.length} 筆`);
-    setDebug({ saved:true, count:products.length, fileId:eliFileId });
-  }catch(e){
-    setStatus('儲存失敗');
-    setDebug(e);
+  } else if (Array.isArray(raw.underlyings) && raw.underlyings.length) {
+    basket = raw.underlyings.map(function (b) {
+      return {
+        code: String(b.code || "").toUpperCase(), market: b.market || "HK",
+        stockName: b.stockName || "", initialPrice: b.initialPrice != null ? b.initialPrice : null,
+        initialPriceDate: b.initialPriceDate || null, initialPricePending: !!b.initialPricePending,
+        closePrice: b.closePrice != null ? b.closePrice : null,
+        closeChange: b.closeChange != null ? b.closeChange : null,
+        closeChangePercent: b.closeChangePercent != null ? b.closeChangePercent : null,
+        closeDate: b.closeDate || null, koHit: !!b.koHit, koHitDate: b.koHitDate || null,
+        high52: b.high52 != null ? b.high52 : null, low52: b.low52 != null ? b.low52 : null
+      };
+    });
   }
-}
-
-function saveFromForm(){
-  const p = {
-    id: v('id') || `ELI-${Date.now()}`,
-    client_name: v('client_name'),
-    rm_owner: v('rm_owner'),
-    issuer: v('issuer'),
-    currency: v('currency'),
-    tenor_months: n('tenor_months'),
-    coupon_pct: n('coupon_pct'),
-    fee_pct: n('fee_pct'),
-    issue_date: v('issue_date'),
-    notes: v('notes'),
-    status: v('status') || 'normal',
-    underlyings: v('underlyings').split(',').map(s=>s.trim()).filter(Boolean)
+  if (basket.length === 0 && raw.underlying) {
+    basket = [{ code: String(raw.underlying).toUpperCase(), market: raw.market || "HK",
+      stockName: raw.stockName || "", initialPrice: raw.initialPrice != null ? raw.initialPrice : null,
+      initialPriceDate: null, initialPricePending: false,
+      closePrice: raw.closePrice != null ? raw.closePrice : null, closeChange: raw.closeChange != null ? raw.closeChange : null,
+      closeChangePercent: raw.closeChangePercent != null ? raw.closeChangePercent : null,
+      closeDate: raw.closeDate || null, koHit: false, koHitDate: null, high52: null, low52: null }];
+  }
+  var first = basket[0] || { code: "", market: "HK", stockName: "", initialPrice: null };
+  return {
+    id: uid(), clientName: raw.clientName || "", tradeDate: raw.tradeDate || todayISO(),
+    issuer: raw.issuer || "BNP", product: raw.product || "FCN",
+    market: raw.market || first.market, underlying: first.code, stockName: first.stockName,
+    currency: raw.currency === "CNY" ? "CNH" : (raw.currency || "HKD"),
+    notional: raw.notional != null ? raw.notional : null,
+    maturityDate: raw.maturityDate || null, fixingDate: raw.fixingDate || null,
+    issueDate: raw.issueDate || null, callCommencementDate: raw.callCommencementDate || null,
+    callDate: raw.callDate || null, settlementDate: raw.settlementDate || null,
+    rmName: raw.rmName || "", issuerCode: raw.issuerCode || null,
+    strikeRatio: raw.strikeRatio != null ? raw.strikeRatio : null,
+    couponRate: raw.couponRate != null ? raw.couponRate : null,
+    initialPrice: first.initialPrice,
+    feeRate: raw.feeRate != null ? raw.feeRate : null, feeUnit: "%",
+    couponBarrier: raw.couponBarrier != null ? raw.couponBarrier : null,
+    callBarrier: raw.callBarrier != null ? raw.callBarrier : null,
+    actualReturnRate: raw.actualReturnRate != null ? raw.actualReturnRate : null,
+    koType: raw.koType || null, koLevel: raw.koLevel != null ? raw.koLevel : null,
+    kiType: raw.kiType || "None", kiLevel: raw.kiLevel != null ? raw.kiLevel : null,
+    status: raw.status || "active", notes: raw.notes || "", basket: basket
   };
-
-  const idx = products.findIndex(x => x.id === p.id);
-  if (idx >= 0) products[idx] = { ...products[idx], ...p };
-  else products.unshift(p);
-
-  render();
-  setStatus(`已加入/更新：${p.id}`);
+}
+function importJsonText(text) {
+  var data;
+  text = String(text == null ? "" : text).replace(/^﻿/, "").trim();
+  if (!text) { toast("冇讀到任何文字內容，匯入取消。", true); return; }
+  try { data = JSON.parse(text); } catch (e) { toast("JSON 格式唔啱（" + errText(e) + "），匯入取消。", true); return; }
+  var list = Array.isArray(data) ? data : data.trades;
+  if (!Array.isArray(list)) { toast("備份檔入面搵唔到 trades，匯入取消。", true); return; }
+  var imported = list.map(normalizeImported).filter(function (t) { return t.basket.length > 0; });
+  if (imported.length === 0) { toast("備份檔冇可匯入嘅記錄。", true); return; }
+  openModal("<h3>匯入 JSON 備份？</h3><p>會加入 <b>" + imported.length +
+    "</b> 筆記錄（同現有記錄並存，唔會覆蓋）。如果之前已經匯入過同一份備份，會出現重複記錄。</p>" +
+    '<div class="fileline"><button class="btn primary" data-action="confirm-json">確認匯入</button>' +
+    '<button class="btn" data-action="close-modal">取消</button></div>');
+  window._pendingJson = imported;
+}
+/* 讀檔分三層後備：Blob.text() → FileReader.readAsText → readAsArrayBuffer + TextDecoder。
+   有啲 webview／嵌入框會令其中一招失敗（例如讀唔到 iCloud 未下載嘅檔），
+   全部失敗先彈錯，而且要寫明真正原因，唔好淨係話「讀唔到」。 */
+function readBlobText(f, ok, fail) {
+  var lastErr = null;
+  function tryReaderBuffer() {
+    var r = new FileReader();
+    r.onload = function () {
+      try {
+        var bytes = new Uint8Array(r.result);
+        var text;
+        if (typeof TextDecoder !== "undefined") text = new TextDecoder("utf-8").decode(bytes);
+        else {
+          text = "";
+          for (var i = 0; i < bytes.length; i += 8192)
+            text += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+          try { text = decodeURIComponent(escape(text)); } catch (e2) { /* keep raw */ }
+        }
+        ok(text.replace(/^﻿/, ""));
+      } catch (e) { fail(e); }
+    };
+    r.onerror = function () { fail(r.error || lastErr || new Error("FileReader 讀取失敗")); };
+    try { r.readAsArrayBuffer(f); } catch (e) { fail(e); }
+  }
+  function tryReaderText() {
+    var r = new FileReader();
+    r.onload = function () { ok(String(r.result || "").replace(/^﻿/, "")); };
+    r.onerror = function () { lastErr = r.error || lastErr; tryReaderBuffer(); };
+    try { r.readAsText(f); } catch (e) { lastErr = e; tryReaderBuffer(); }
+  }
+  if (f && typeof f.text === "function") {
+    f.text().then(function (t) { ok(String(t || "").replace(/^﻿/, "")); },
+      function (e) { lastErr = e; tryReaderText(); });
+  } else tryReaderText();
+}
+function readFile(input, cb) {
+  var f = input.files && input.files[0];
+  if (!f) { toast("請先揀檔案。", true); return; }
+  readBlobText(f, cb, function (e) {
+    toast("讀唔到個檔案（" + errText(e) + "）。檔案可能未下載落部機（iCloud），" +
+      "或者呢個瀏覽器封鎖咗讀檔；可以改用「貼上 JSON 備份文字」匯入。", true);
+  });
 }
 
-function v(id){ return document.getElementById(id).value.trim(); }
-function n(id){ const x = parseFloat(document.getElementById(id).value); return Number.isFinite(x) ? x : null; }
-
-function clearForm(){
-  ['id','client_name','rm_owner','issuer','tenor_months','coupon_pct','fee_pct','issue_date','notes','underlyings'].forEach(i => document.getElementById(i).value = '');
-  document.getElementById('currency').value = 'HKD';
-  document.getElementById('status').value = 'normal';
-}
-
-function setFilter(f){
-  currentFilter = f;
-  document.querySelectorAll('.pill').forEach(b => b.classList.toggle('active', b.dataset.filter === f));
-  render();
-}
-
-function matchSearch(p, s){
-  if (!s) return true;
-  const txt = [p.id, p.client_name, p.rm_owner, p.issuer, p.currency, p.notes, ...(p.underlyings || [])].join(' ').toLowerCase();
-  return txt.includes(s.toLowerCase());
-}
-
-function filterOK(p){
-  return currentFilter === 'all' || (p.status || 'normal') === currentFilter;
-}
-
-function render(){
-  const q = document.getElementById('searchBox').value.trim();
-  const list = products.filter(p => filterOK(p) && matchSearch(p, q));
-
-  document.getElementById('kpiTotal').textContent = products.length;
-  document.getElementById('kpiKO').textContent = products.filter(p => p.status === 'ko').length;
-  document.getElementById('kpiNearKO').textContent = products.filter(p => p.status === 'near_ko').length;
-  document.getElementById('kpiNearKI').textContent = products.filter(p => p.status === 'near_ki').length;
-
-  document.getElementById('list').innerHTML =
-    list.map(renderItem).join('') || '<div class="mut">未有符合條件的持倉</div>';
-}
-
-function renderItem(p){
-  const st = p.status === 'ko' ? ['可早贖回','ok']
-            : p.status === 'near_ko' ? ['接近 KO','warn']
-            : p.status === 'near_ki' ? ['接近 KI','bad']
-            : ['正常',''];
-
-  const under = (p.underlyings || []).join(' / ') || '未填 underlyings';
-
-  return `<div class="item">
-    <div>
-      <h3>${esc(p.client_name || '')}${p.client_name ? ' · ' : ''}${esc(p.id || '')}</h3>
-      <div class="meta">
-        <div><strong>Issuer:</strong> ${esc(p.issuer || '')} · <strong>CCY:</strong> ${esc(p.currency || '')} · <strong>RM:</strong> ${esc(p.rm_owner || '')}</div>
-        <div><strong>Tenor:</strong> ${esc(String(p.tenor_months || ''))} months · <strong>Coupon:</strong> ${esc(String(p.coupon_pct || ''))}% · <strong>Fee:</strong> ${esc(String(p.fee_pct || ''))}%</div>
-        <div><strong>Underlyings:</strong> ${esc(under)}</div>
-        <div>${esc(p.notes || '')}</div>
-      </div>
-    </div>
-    <div class="meta">
-      <div><strong>Issue:</strong> ${esc(p.issue_date || '')}</div>
-      <div><strong>Status:</strong> <span class="${st[1]}">${st[0]}</span></div>
-    </div>
-    <div class="status">
-      <button class="btn sec" onclick='openDrawer(${JSON.stringify(p).replaceAll("'", "\\'")})'>詳情</button>
-    </div>
-  </div>`;
-}
-
-function openDrawer(p){
-  document.getElementById('drawer').classList.add('open');
-  document.getElementById('drawerContent').innerHTML = `
-    <h2>${esc(p.id || '')}</h2>
-    <pre>${esc(JSON.stringify(p, null, 2))}</pre>
-  `;
-}
-
-function closeDrawer(){
-  document.getElementById('drawer').classList.remove('open');
-}
-
-function esc(s){
-  return String(s ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
-}
-
-window.addEventListener('load', () => {
-  document.getElementById('btnAuth').disabled = true;
-  render();
+/* ================= events ================= */
+document.addEventListener("click", function (e) {
+  var el = e.target.closest("[data-action]");
+  if (e.target.id === "modalWrap") { closeModal(); return; }
+  if (!el) return;
+  var a = el.getAttribute("data-action");
+  if (a === "tile") {
+    var type = el.getAttribute("data-type");
+    ui.alertFilter = ui.alertFilter === type ? null : type;
+    render();
+  } else if (a === "clear-alert-filter") { ui.alertFilter = null; render(); }
+  else if (a === "chip") { ui.lifecycle = el.getAttribute("data-stage"); render(); }
+  else if (a === "goto-trade") {
+    closeModal();
+    var card = document.getElementById("card-" + el.getAttribute("data-id"));
+    if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+    else { ui.lifecycle = "all"; ui.q = ""; document.getElementById("search").value = ""; render();
+      setTimeout(function () {
+        var c2 = document.getElementById("card-" + el.getAttribute("data-id"));
+        if (c2) c2.scrollIntoView({ behavior: "smooth" });
+      }, 50); }
+  }
+  else if (a === "new-trade") openForm(blankDraft());
+  else if (a === "edit-trade") {
+    var t = trades.find(function (x) { return x.id === el.getAttribute("data-id"); });
+    if (t) openForm(draftFromTrade(t));
+  }
+  else if (a === "close-form") closeForm();
+  else if (a === "save-trade") saveTrade();
+  else if (a === "add-stock") {
+    var d = readFormDraft();
+    if (d.basket.length >= 4) { toast("最多 4 隻股票（同 Excel 版面一致）。", true); return; }
+    d.basket.push({ code: "", market: "HK", stockName: "", initialPrice: null, initialPriceDate: null,
+      initialPricePending: false, closePrice: null, closeChange: null, closeChangePercent: null,
+      closeDate: null, koHit: false, koHitDate: null, high52: null, low52: null });
+    openFormKeep(d);
+  }
+  else if (a === "remove-stock") {
+    var d2 = readFormDraft();
+    d2.basket.splice(Number(el.getAttribute("data-i")), 1);
+    openFormKeep(d2);
+  }
+  else if (a === "update-price") openPriceUpdate(el.getAttribute("data-id"));
+  else if (a === "save-price") savePrice();
+  else if (a === "delete-trade") askDelete(el.getAttribute("data-id"));
+  else if (a === "confirm-delete") {
+    trades = trades.filter(function (x) { return x.id !== el.getAttribute("data-id"); });
+    persist(); closeModal(); render(); toast("已刪除記錄。");
+  }
+  else if (a === "close-modal") closeModal();
+  else if (a === "goto-backup") document.getElementById("backup").scrollIntoView({ behavior: "smooth" });
+  else if (a === "open-tutorial") openTutorial();
+  else if (a === "export-json") exportJson();
+  else if (a === "export-json-copy") showBackupText();
+  else if (a === "copy-backup-text") copyBackupText();
+  else if (a === "export-csv") exportCsv();
+  else if (a === "import-json") readFile(document.getElementById("jsonFile"), importJsonText);
+  else if (a === "import-json-paste") {
+    var pt = document.getElementById("pasteJson");
+    importJsonText(pt ? pt.value : "");
+  }
+  else if (a === "confirm-json") {
+    var imp = window._pendingJson || [];
+    imp.forEach(function (t) { trades.push(t); });
+    window._pendingJson = null;
+    persist(); closeModal(); render();
+    toast("已匯入 " + imp.length + " 筆記錄。");
+  }
+  else if (a === "preview-csv") readFile(document.getElementById("csvFile"), previewCsv);
+  else if (a === "confirm-csv") confirmCsv();
 });
+function openFormKeep(d) {
+  var keepId = editingId;
+  openForm(d);
+  editingId = keepId;
+  document.getElementById("formTitle").textContent = keepId ? "編輯記錄" : "新增記錄";
+}
+document.addEventListener("input", function (e) {
+  if (e.target.id === "search") { ui.q = e.target.value; renderList(todayISO()); return; }
+  if (document.getElementById("formOverlay").classList.contains("on") &&
+      /^(f-|b-)/.test(e.target.id || "")) refreshFormPreviews();
+});
+document.addEventListener("change", function (e) {
+  if (document.getElementById("formOverlay").classList.contains("on") &&
+      /^(f-|b-)/.test(e.target.id || "")) {
+    if (e.target.id === "f-product") {
+      var d = readFormDraft();
+      openFormKeep(d);
+    } else refreshFormPreviews();
+  }
+  /* amount thousand separators when leaving the field */
+  if (e.target.id === "f-notional") {
+    var n = num("f-notional");
+    e.target.value = n == null ? "" : n.toLocaleString("en-HK");
+  }
+});
+
+/* ================= init ================= */
+/* 嵌入偵測：俾 Muse app／分享頁外框包住嗰陣，iOS「加入主畫面」只會認到
+   外框（Muse）嘅名同圖示，唔會認到呢頁自己嘅 PWA 設定，所以要提示
+   用戶先用完整頁面（頂層）開返，至好加入主畫面。 */
+function isStandaloneApp() {
+  return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+}
+function isEmbeddedFrame() {
+  try { return window.self !== window.top; } catch (e) { return true; }
+}
+if (isEmbeddedFrame() && !isStandaloneApp()) {
+  var en = document.getElementById("embedNote");
+  if (en) en.classList.add("on");
+}
+loadTrades();
+if (!storageOK) {
+  var sw = document.getElementById("storageWarn");
+  if (sw) sw.style.display = "block";
+}
+render();
 </script>
 </body>
 </html>
