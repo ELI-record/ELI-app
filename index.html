@@ -70,7 +70,17 @@
       button { font: inherit; cursor: pointer; }
       input, select, textarea { font: inherit; color: var(--text); }
       .num { font-variant-numeric: tabular-nums; }
-      main { max-width: 920px; margin: 0 auto; padding: 14px 14px 40px; }
+      /* viewport-fit=cover + black-translucent: in standalone (home-screen)
+         mode content extends under the status bar / Dynamic Island, so add
+         the top safe-area inset. env() is 0 in a normal browser tab and in
+         the Muse embed, so no extra gap appears there. */
+      main {
+        max-width: 920px; margin: 0 auto;
+        padding: calc(14px + env(safe-area-inset-top, 0px))
+          max(14px, env(safe-area-inset-right, 0px))
+          40px
+          max(14px, env(safe-area-inset-left, 0px));
+      }
       h1 { font-size: 22px; margin: 4px 0 2px; letter-spacing: .01em; }
       h2 { font-size: 17px; margin: 0 0 10px; }
       h3 { font-size: 15px; margin: 0 0 8px; }
@@ -187,9 +197,18 @@
         padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
       }
       .overlay.on { display: block; }
-      .overlay .inner { max-width: 920px; margin: 0 auto; padding: 14px 14px 48px; }
+      .overlay .inner {
+        max-width: 920px; margin: 0 auto;
+        padding: 0
+          max(14px, env(safe-area-inset-right, 0px))
+          48px
+          max(14px, env(safe-area-inset-left, 0px));
+      }
       .overlay .bar {
-        position: sticky; top: 0; background: var(--bg); padding: 10px 0; z-index: 2;
+        position: sticky; top: 0; background: var(--bg); z-index: 2;
+        /* bar background fills up to the screen top; its buttons sit below
+           the status bar / Dynamic Island, at rest and when stuck */
+        padding: calc(14px + env(safe-area-inset-top, 0px)) 0 10px;
         display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
       }
       .fgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
