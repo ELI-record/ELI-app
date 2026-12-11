@@ -90,16 +90,39 @@
       .up { color: var(--up); }
       .down { color: var(--down); }
 
-      /* ---------- summary strip ---------- */
-      .strip {
-        display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px;
+      /* ---------- top totals (old-version style) ---------- */
+      .summary {
+        display: flex; justify-content: space-between; align-items: flex-start;
+        gap: 16px; margin: 16px 2px 2px;
       }
-      .strip .cell {
-        background: var(--surface); border: 1px solid var(--border);
-        border-radius: var(--radius); padding: 8px 12px; min-width: 104px; flex: 1 1 auto;
+      .summary .active-label { color: var(--dim); font-size: 15px; }
+      .summary .active-num { font-size: 46px; font-weight: 800; line-height: 1.12; }
+      .summary .active-num span { font-size: 17px; font-weight: 500; color: var(--dim); }
+      .summary .totals { text-align: right; min-width: 0; }
+      .summary .total-count { color: var(--dim); font-size: 14px; }
+      .summary .ccy-total {
+        color: var(--gold-ink); font-size: 27px; font-weight: 800;
+        line-height: 1.35; white-space: nowrap;
       }
-      .strip .cell b { display: block; font-size: 19px; line-height: 1.25; }
-      .strip .cell span { font-size: 12px; color: var(--dim); }
+      .summary .pending-note { color: var(--dim); font-size: 12.5px; margin-top: 2px; }
+      @media (max-width: 560px) {
+        .summary .active-num { font-size: 40px; }
+        .summary .ccy-total { font-size: 23px; }
+      }
+
+      /* ---------- auto price panel ---------- */
+      .price-panel { padding: 12px 14px; }
+      .price-head {
+        display: flex; flex-wrap: wrap; gap: 8px 16px;
+        align-items: center; justify-content: space-between;
+      }
+      .price-head h2 { margin: 0; }
+      .switchline {
+        display: inline-flex; align-items: center; gap: 8px;
+        min-height: 2.25rem; font-size: 14px; font-weight: 600; cursor: pointer;
+      }
+      .switchline input { width: 22px; height: 22px; accent-color: var(--gold); }
+      #priceStatus { margin: 6px 0 0; }
 
       /* ---------- follow-up tiles ---------- */
       section.panel {
@@ -277,7 +300,20 @@
         <br><a class="btn goldbtn" href="." target="_top">用完整頁面開啟 ELI 記錄</a>
       </div>
 
-      <div class="strip" id="strip"></div>
+      <div class="summary" id="strip" aria-label="總數"></div>
+
+      <section class="panel price-panel" aria-label="收市價自動更新">
+        <div class="price-head">
+          <h2>收市價自動更新</h2>
+          <label class="switchline"><input type="checkbox" id="autoPriceToggle" checked />
+            開 app 時自動更新</label>
+        </div>
+        <p class="small dim" id="priceStatus">開 app 時會自動拉取港股／美股最新已收市價格，並補返待更新嘅 Issue price。</p>
+        <div class="fileline">
+          <button class="btn goldbtn sm" data-action="auto-price-now">即時更新收市價</button>
+          <span class="small dim">只採用已收市價格判定 KO／接貨，盤中唔會用未收市價；更新時只傳送股票代號，唔會傳送客戶資料。</span>
+        </div>
+      </section>
 
       <section class="panel" aria-label="提醒">
         <h2>提醒 / 需要跟進</h2>
@@ -799,20 +835,29 @@ function render() {
   renderCcy(today);
   renderList(today);
 }
+/* 頂部總數（跟舊版）：左邊進行中筆數，右邊總筆數同按貨幣分嘅金額總數；
+   金額只計未完結（未到期／未結算）嘅記錄，待補金額唔計入總數。 */
 function renderStrip(today) {
-  var active = 0, pendingAmt = 0, pendingIssue = 0;
+  var active = 0, pendingAmt = 0, byCcy = {};
   trades.forEach(function (t) {
     var s = lifecycleOf(t, today).stage;
-    if (s !== "settled" && s !== "matured") active++;
-    if (t.notional == null) pendingAmt++;
-    if (t.basket.some(function (u) { return u.initialPrice == null && u.initialPricePending; })) pendingIssue++;
+    if (s === "settled" || s === "matured") return;
+    active++;
+    if (t.notional == null) { pendingAmt++; return; }
+    byCcy[t.currency] = (byCcy[t.currency] || 0) + t.notional;
   });
+  var totals = Object.keys(byCcy)
+    .sort(function (a, b) { return byCcy[b] - byCcy[a] || (a < b ? -1 : 1); })
+    .map(function (c) {
+      return '<div class="ccy-total num">' + esc(c) + " " + fmtMoney(byCcy[c]) + "</div>";
+    }).join("");
   document.getElementById("strip").innerHTML =
-    cell(trades.length, "記錄總數") + cell(active, "未完結") +
-    cell(pendingAmt, "待補金額") + cell(pendingIssue, "Issue 待更新");
-  function cell(v, label) {
-    return '<div class="cell"><b class="num">' + v + '</b><span>' + label + "</span></div>";
-  }
+    '<div><div class="active-label">進行中</div>' +
+    '<div class="active-num num">' + active + " <span>筆</span></div></div>" +
+    '<div class="totals"><div class="total-count">總筆數 <span class="num">' + trades.length + "</span></div>" +
+    (totals || '<div class="ccy-total" style="color:var(--dim);font-size:17px">未有進行中金額</div>') +
+    (pendingAmt > 0 ? '<div class="pending-note">待補金額 ' + pendingAmt + " 筆未計入總數</div>" : "") +
+    "</div>";
 }
 function renderTiles(alerts) {
   var counts = {};
@@ -1276,6 +1321,7 @@ function saveTrade() {
     toast("已新增記錄。");
   }
   persist(); closeForm(); render();
+  maybeAutoPrice();
 }
 
 /* ================= price update / delete / tutorial ================= */
@@ -1295,6 +1341,7 @@ function openPriceUpdate(id) {
   }).join("");
   openModal("<h3>更新收市價 — " + esc(t.clientName) + " · " + esc(t.issuerCode || "") + "</h3>" + rows +
     '<p class="small dim">收市價去到 KO 障礙價嗰陣會自動記低「曾到 KO」（Memory Daily 用）。Issue price 一經填好就唔會再被覆寫。</p>' +
+    '<div class="fileline"><button class="btn goldbtn" data-action="auto-price-one" data-id="' + t.id + '">自動拉取呢筆嘅收市價</button></div>' +
     '<div class="fileline"><button class="btn primary" data-action="save-price">儲存收市價</button>' +
     '<button class="btn" data-action="close-modal">取消</button></div>');
 }
@@ -1657,6 +1704,7 @@ function confirmCsv() {
   csvPending = null;
   persist(); closeModal(); render();
   toast("CSV 匯入完成，共寫入 " + n + " 筆。");
+  maybeAutoPrice();
 }
 
 /* ================= JSON import ================= */
@@ -1780,6 +1828,356 @@ function readFile(input, cb) {
   });
 }
 
+/* ================= auto closing-price update =================
+   開 app（同返到前景）時自動拉取最新「已收市」價格：
+   - 主來源騰訊財經日線（有日期、港股有歷史；美股俾到最新收市同升跌），
+     後備 TradingView 最新價。只傳送股票代號，唔傳送任何客戶資料。
+   - 只採用已收市嘅日線判定 KO／接貨／Issue price；盤中未收市嗰日嘅
+     價格唔會寫入，避免未收市就誤判觸發。
+   - 順手補返待更新嘅 Issue price（Trade Date 收市價；非交易日用之前
+     最近交易日，同舊版規則一致），同掃描歷史記錄 Memory Daily 嘅
+     「曾到 KO」。人手「更新收市價」保留，自動拉唔到嗰陣可以照用人手。 */
+var AUTO_PRICE_PREF_KEY = "eli-fenxiang-auto-price-v1";
+var autoPrice = { enabled: true, running: false, lastAttempt: 0 };
+function loadAutoPricePref() {
+  try {
+    if (storageOK) autoPrice.enabled = localStorage.getItem(AUTO_PRICE_PREF_KEY) !== "0";
+  } catch (e) { /* keep default on */ }
+  var tg = document.getElementById("autoPriceToggle");
+  if (tg) tg.checked = autoPrice.enabled;
+}
+function saveAutoPricePref() {
+  try { if (storageOK) localStorage.setItem(AUTO_PRICE_PREF_KEY, autoPrice.enabled ? "1" : "0"); }
+  catch (e) { /* preference only */ }
+}
+function setPriceStatus(msg) {
+  var el = document.getElementById("priceStatus");
+  if (el) el.textContent = msg;
+}
+function addDaysISO(iso, days) {
+  var d = new Date(iso + "T00:00:00");
+  d.setDate(d.getDate() + days);
+  return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+}
+/* 市場當地日期／時間：判斷嗰日收咗市未（留少少緩衝俾延遲數據）。 */
+function marketClock(market) {
+  var tz = market === "US" ? "America/New_York" : "Asia/Hong_Kong";
+  var now = new Date(), date = todayISO(), minutes = now.getHours() * 60 + now.getMinutes(), weekday = now.getDay();
+  try {
+    var parts = {};
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", hourCycle: "h23", weekday: "short"
+    }).formatToParts(now).forEach(function (p) { parts[p.type] = p.value; });
+    date = parts.year + "-" + parts.month + "-" + parts.day;
+    minutes = Number(parts.hour) * 60 + Number(parts.minute);
+    weekday = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(parts.weekday);
+  } catch (e) { /* fall back to device clock */ }
+  var closeAt = market === "US" ? 16 * 60 + 20 : 16 * 60 + 10;
+  return { date: date, weekday: weekday, sessionClosed: weekday >= 1 && weekday <= 5 && minutes >= closeAt };
+}
+function prevWeekdayISO(iso) {
+  var d = addDaysISO(iso, -1);
+  while ([0, 6].indexOf(new Date(d + "T00:00:00").getDay()) >= 0) d = addDaysISO(d, -1);
+  return d;
+}
+function fetchJson(url, timeoutMs) {
+  var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+  var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, timeoutMs || 9000) : null;
+  return fetch(url, ctrl ? { signal: ctrl.signal } : undefined)
+    .then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    })
+    .then(function (j) { if (timer) clearTimeout(timer); return j; },
+      function (e) { if (timer) clearTimeout(timer); throw e; });
+}
+function tencentSymbol(code, market) {
+  if (market === "HK") return "hk" + String(code).replace(/\D/g, "").padStart(5, "0");
+  return "us" + String(code).toUpperCase().replace(/[/-]([A-Z])$/, ".$1");
+}
+function parseTencentBars(v) {
+  var raw = (v && (v.day || v.qfqday)) || [];
+  var seen = {}, bars = [];
+  raw.forEach(function (b) {
+    var date = b && b[0], close = b ? parseFloat(b[2]) : NaN;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date || "") && close > 0 && !seen[date]) {
+      seen[date] = true; bars.push({ date: date, close: close });
+    }
+  });
+  return bars.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+}
+function fetchTencentQuote(sym, market, needFrom) {
+  var base = "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=";
+  var count = 10;
+  if (market === "HK" && needFrom) {
+    var span = daysBetweenISO(needFrom, marketClock("HK").date);
+    count = Math.min(320, Math.max(30, Math.ceil(span * 0.75) + 20));
+  }
+  return fetchJson(base + sym + ",day,,," + count + ",").then(function (j) {
+    var v = j && j.data && j.data[sym];
+    if (!v) throw new Error("no data");
+    var bars = parseTencentBars(v);
+    var qt = v.qt && v.qt[sym];
+    var qtInfo = null;
+    if (qt && parseFloat(qt[3]) > 0) {
+      qtInfo = {
+        name: qt[1] || "", codeSuffix: qt[2] || "", price: parseFloat(qt[3]),
+        prevClose: parseFloat(qt[4]) > 0 ? parseFloat(qt[4]) : null,
+        date: String(qt[30] || "").slice(0, 10).replace(/\//g, "-"),
+        changeAbs: isNaN(parseFloat(qt[31])) ? null : parseFloat(qt[31]),
+        changePct: isNaN(parseFloat(qt[32])) ? null : parseFloat(qt[32])
+      };
+    }
+    if (bars.length === 0 && !qtInfo) throw new Error("empty quote");
+    var quote = { bars: bars, qt: qtInfo, name: qtInfo ? qtInfo.name : "", source: "騰訊財經" };
+    /* 港股歷史唔夠舊嗰陣，用日期窗口逐段往前補（每段約 15 個月）。 */
+    function olderHK(rounds) {
+      if (market !== "HK" || !needFrom || rounds <= 0 || bars.length === 0) return Promise.resolve(quote);
+      if (bars[0].date <= addDaysISO(needFrom, -14)) return Promise.resolve(quote);
+      var end = addDaysISO(bars[0].date, -1), beg = addDaysISO(end, -450);
+      return fetchJson(base + sym + ",day," + beg + "," + end + ",320,")
+        .then(function (j2) {
+          var more = parseTencentBars(j2 && j2.data && j2.data[sym]);
+          if (more.length === 0) return quote;
+          var seen = {};
+          bars = more.concat(bars).filter(function (b) {
+            if (seen[b.date]) return false; seen[b.date] = true; return true;
+          }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+          quote.bars = bars;
+          return olderHK(rounds - 1);
+        }, function () { return quote; });
+    }
+    return olderHK(5).then(function (q) {
+      /* 美股日線歷史騰訊俾唔齊；需要舊價（補 Issue／掃 KO）嗰陣
+         best-effort 試東方財富歷史，失敗就照用最新收市。 */
+      if (market !== "US" || !needFrom) return q;
+      var covers = q.bars.some(function (b) { return b.date <= needFrom && b.date >= addDaysISO(needFrom, -14); });
+      if (covers && q.bars.length > 5) return q;
+      var suffix = qtInfo ? String(qtInfo.codeSuffix).split(".").pop() : "";
+      var secidMarket = suffix === "N" ? "106" : suffix === "A" ? "107" : "105";
+      var code = sym.slice(2);
+      var url = "https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=" + secidMarket + "." + code +
+        "&ut=fa5fd1943c7b386f172d6893dbfba10b&fields1=f1,f2,f3&fields2=f51,f52,f53,f54,f55,f56" +
+        "&klt=101&fqt=0&beg=" + addDaysISO(needFrom, -14).replace(/-/g, "") +
+        "&end=" + marketClock("US").date.replace(/-/g, "");
+      return fetchJson(url, 7000).then(function (j3) {
+        var klines = j3 && j3.data && j3.data.klines;
+        if (Array.isArray(klines)) {
+          var seen = {};
+          q.bars.forEach(function (b) { seen[b.date] = true; });
+          klines.forEach(function (line) {
+            var p = String(line).split(",");
+            var close = parseFloat(p[2]);
+            if (/^\d{4}-\d{2}-\d{2}$/.test(p[0]) && close > 0 && !seen[p[0]]) {
+              seen[p[0]] = true; q.bars.push({ date: p[0], close: close });
+            }
+          });
+          q.bars.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+        }
+        return q;
+      }, function () { return q; });
+    });
+  });
+}
+function fetchTradingViewQuote(code, market) {
+  var fields = "close,change,change_abs,description";
+  var symbols = market === "HK"
+    ? ["HKEX:" + String(parseInt(code, 10))]
+    : ["NASDAQ", "NYSE", "AMEX"].map(function (ex) {
+        return ex + ":" + String(code).toUpperCase().replace(/[/-]([A-Z])$/, ".$1");
+      });
+  function attempt(i) {
+    if (i >= symbols.length) return Promise.reject(new Error("symbol not found"));
+    return fetchJson("https://scanner.tradingview.com/symbol?symbol=" +
+      encodeURIComponent(symbols[i]) + "&fields=" + fields, 9000)
+      .then(function (j) {
+        if (!j || !(j.close > 0)) return attempt(i + 1);
+        var clock = marketClock(market);
+        var latest;
+        if (clock.weekday >= 1 && clock.weekday <= 5 && !clock.sessionClosed) {
+          /* 盤中：close 係即市價，改用昨收（close - change_abs） */
+          if (j.change_abs == null) return attempt(i + 1);
+          latest = { date: prevWeekdayISO(clock.date), close: j.close - j.change_abs, changePct: null, changeAbs: null };
+        } else {
+          var d = clock.date;
+          while ([0, 6].indexOf(new Date(d + "T00:00:00").getDay()) >= 0) d = addDaysISO(d, -1);
+          latest = { date: d, close: j.close, changePct: j.change, changeAbs: j.change_abs };
+        }
+        return { bars: [], qt: null, tvLatest: latest, name: j.description || "", source: "TradingView" };
+      }, function () { return attempt(i + 1); });
+  }
+  return attempt(0);
+}
+function fetchSymbolQuote(s) {
+  var sym = tencentSymbol(s.code, s.market);
+  return fetchTencentQuote(sym, s.market, s.needFrom)
+    .catch(function () {
+      /* 來源偶爾會限流，隔一陣重試一次先轉後備來源 */
+      return new Promise(function (resolve) { setTimeout(resolve, 800); })
+        .then(function () { return fetchTencentQuote(sym, s.market, s.needFrom); });
+    })
+    .catch(function () { return fetchTradingViewQuote(s.code, s.market); });
+}
+/* 將一隻股票嘅報價套用到一筆記錄嘅標的；回傳有冇改動同改咗啲乜。 */
+function applyQuote(t, u, q, needFrom) {
+  var out = { changed: false, updated: false, filledIssue: false, koHit: false, latestDate: null };
+  var clock = marketClock(u.market);
+  var floor = needFrom ? addDaysISO(needFrom, -20) : addDaysISO(clock.date, -31);
+  var completed = q.bars.filter(function (b) {
+    return b.date >= floor && b.date <= clock.date && (b.date < clock.date || clock.sessionClosed);
+  });
+  var latest = completed.length ? completed[completed.length - 1] : null;
+  var latestChgPct = null, latestChgAbs = null;
+  if (latest && completed.length >= 2) {
+    var prev = completed[completed.length - 2];
+    if (prev.date >= addDaysISO(latest.date, -14) && prev.close > 0) {
+      latestChgPct = (latest.close / prev.close - 1) * 100;
+      latestChgAbs = latest.close - prev.close;
+    }
+  }
+  if (!latest && q.tvLatest) {
+    latest = q.tvLatest; latestChgPct = q.tvLatest.changePct; latestChgAbs = q.tvLatest.changeAbs;
+  }
+  if (!latest && q.qt && /^\d{4}-\d{2}-\d{2}$/.test(q.qt.date)) {
+    if (q.qt.date < clock.date || (q.qt.date === clock.date && clock.sessionClosed)) {
+      latest = { date: q.qt.date, close: q.qt.price };
+      latestChgPct = q.qt.changePct; latestChgAbs = q.qt.changeAbs;
+    } else if (q.qt.date === clock.date && q.qt.prevClose) {
+      latest = { date: prevWeekdayISO(clock.date), close: q.qt.prevClose };
+    }
+  }
+  if (!latest || !(latest.close > 0)) return out;
+  out.latestDate = latest.date;
+  if (latestChgPct == null && q.qt && q.qt.date === latest.date) {
+    latestChgPct = q.qt.changePct; latestChgAbs = q.qt.changeAbs;
+  }
+  /* 最新收市價：唔覆寫日期更新嘅人手輸入 */
+  if (!u.closeDate || latest.date >= u.closeDate) {
+    if (u.closePrice !== latest.close || u.closeDate !== latest.date) {
+      u.closePrice = latest.close; u.closeDate = latest.date;
+      out.changed = true; out.updated = true;
+    }
+    var chgPct = latestChgPct != null ? Math.round(latestChgPct * 100) / 100 : u.closeChangePercent;
+    if (u.closeChangePercent !== chgPct) { u.closeChangePercent = chgPct; out.changed = true; }
+    if (latestChgAbs != null && u.closeChange !== latestChgAbs) {
+      u.closeChange = latestChgAbs; out.changed = true;
+    }
+  }
+  /* 補返 Issue price：Trade Date 已收市先填；非交易日用之前最近交易日 */
+  if (u.initialPrice == null && t.tradeDate <= latest.date) {
+    var bar = null;
+    completed.forEach(function (b) { if (b.date <= t.tradeDate) bar = b; });
+    if (!bar && latest.date === t.tradeDate) bar = latest;
+    if (bar && bar.date >= addDaysISO(t.tradeDate, -14)) {
+      u.initialPrice = bar.close;
+      u.initialPriceDate = bar.date;
+      u.initialPricePending = false;
+      out.changed = true; out.filledIssue = true;
+    }
+  }
+  /* 掃描已收市歷史，記錄曾到 KO（Memory Daily 記憶；只加唔減） */
+  if (t.product !== "PBE") {
+    var call = callPriceOf(t, u);
+    if (call != null) {
+      var start = t.callCommencementDate && t.callCommencementDate > t.tradeDate
+        ? t.callCommencementDate : t.tradeDate;
+      var hit = null;
+      completed.forEach(function (b) {
+        if (!hit && b.date >= start && b.close >= call - 1e-9) hit = b;
+      });
+      if (hit && (!u.koHit || !u.koHitDate || hit.date < u.koHitDate)) {
+        u.koHit = true; u.koHitDate = hit.date;
+        out.changed = true; out.koHit = true;
+      }
+    }
+  }
+  if (!u.stockName && q.name) { u.stockName = q.name; out.changed = true; }
+  return out;
+}
+function needFromFor(t, u) {
+  var need = null;
+  if (u.initialPrice == null) need = t.tradeDate;
+  if (t.product !== "PBE" && !u.koHit) {
+    var start = t.callCommencementDate && t.callCommencementDate > t.tradeDate
+      ? t.callCommencementDate : t.tradeDate;
+    if (!need || start < need) need = start;
+  }
+  return need;
+}
+function updateAllPrices(opts) {
+  opts = opts || {};
+  if (autoPrice.running) return Promise.resolve();
+  var today = todayISO();
+  var jobs = {}; /* market|code -> {code, market, needFrom, targets:[{t,u,needFrom}]} */
+  trades.forEach(function (t) {
+    if (opts.onlyId && t.id !== opts.onlyId) return;
+    if (lifecycleOf(t, today).stage === "settled") return;
+    t.basket.forEach(function (u) {
+      if (!u.code) return;
+      var key = u.market + "|" + u.code.toUpperCase();
+      var need = needFromFor(t, u);
+      if (!jobs[key]) jobs[key] = { code: u.code, market: u.market, needFrom: need, targets: [] };
+      if (need && (!jobs[key].needFrom || need < jobs[key].needFrom)) jobs[key].needFrom = need;
+      jobs[key].targets.push({ t: t, u: u, needFrom: need });
+    });
+  });
+  var list = Object.keys(jobs).map(function (k) { return jobs[k]; });
+  if (list.length === 0) {
+    setPriceStatus("暫時冇未完結記錄需要更新收市價。");
+    if (opts.manual) toast("冇記錄需要更新收市價。");
+    return Promise.resolve();
+  }
+  autoPrice.running = true;
+  autoPrice.lastAttempt = Date.now();
+  setPriceStatus("更新緊收市價…（" + list.length + " 隻股票）");
+  var stats = { updated: 0, filled: 0, ko: 0, failed: [], latestDate: null, changed: false };
+  function runBatch(i) {
+    if (i >= list.length) return Promise.resolve();
+    return Promise.all(list.slice(i, i + 3).map(function (job) {
+      return fetchSymbolQuote(job).then(function (q) {
+        job.targets.forEach(function (tg) {
+          var r = applyQuote(tg.t, tg.u, q, tg.needFrom);
+          if (r.changed) stats.changed = true;
+          if (r.updated) stats.updated++;
+          if (r.filledIssue) stats.filled++;
+          if (r.koHit) stats.ko++;
+          if (r.latestDate && (!stats.latestDate || r.latestDate > stats.latestDate))
+            stats.latestDate = r.latestDate;
+          var first = tg.t.basket[0];
+          if (first) tg.t.initialPrice = first.initialPrice;
+        });
+      }, function () { stats.failed.push(job.code); });
+    })).then(function () { return runBatch(i + 3); });
+  }
+  return runBatch(0).then(function () {
+    autoPrice.running = false;
+    if (stats.changed) persist();
+    render();
+    var now = new Date();
+    var hhmm = pad2(now.getHours()) + ":" + pad2(now.getMinutes());
+    var parts = ["上次自動更新 " + hhmm];
+    if (stats.latestDate) parts.push("最新收市日 " + stats.latestDate);
+    parts.push(stats.updated > 0 ? "更新咗 " + stats.updated + " 個標的收市價" : "收市價已經係最新");
+    if (stats.filled > 0) parts.push("補返 Issue price " + stats.filled + " 隻");
+    if (stats.ko > 0) parts.push("新記錄到曾到 KO " + stats.ko + " 隻");
+    if (stats.failed.length > 0)
+      parts.push("拉唔到：" + stats.failed.join("、") + "（顯示緊上次儲存嘅價，可用人手更新）");
+    setPriceStatus(parts.join(" · ") + "。");
+    if (opts.manual) {
+      toast(stats.failed.length === list.length
+        ? "拉唔到收市價（網絡或來源暫時唔通），請稍後再試或者用人手更新。"
+        : "收市價更新完成" + (stats.latestDate ? "（最新收市日 " + stats.latestDate + "）" : "") + "。",
+        stats.failed.length === list.length);
+    }
+  });
+}
+function maybeAutoPrice() {
+  if (!autoPrice.enabled || autoPrice.running) return;
+  if (document.getElementById("formOverlay").classList.contains("on")) return;
+  updateAllPrices({});
+}
+
 /* ================= events ================= */
 document.addEventListener("click", function (e) {
   var el = e.target.closest("[data-action]");
@@ -1822,6 +2220,11 @@ document.addEventListener("click", function (e) {
     d2.basket.splice(Number(el.getAttribute("data-i")), 1);
     openFormKeep(d2);
   }
+  else if (a === "auto-price-now") updateAllPrices({ manual: true });
+  else if (a === "auto-price-one") {
+    closeModal();
+    updateAllPrices({ manual: true, onlyId: el.getAttribute("data-id") });
+  }
   else if (a === "update-price") openPriceUpdate(el.getAttribute("data-id"));
   else if (a === "save-price") savePrice();
   else if (a === "delete-trade") askDelete(el.getAttribute("data-id"));
@@ -1847,6 +2250,7 @@ document.addEventListener("click", function (e) {
     window._pendingJson = null;
     persist(); closeModal(); render();
     toast("已匯入 " + imp.length + " 筆記錄。");
+    maybeAutoPrice();
   }
   else if (a === "preview-csv") readFile(document.getElementById("csvFile"), previewCsv);
   else if (a === "confirm-csv") confirmCsv();
@@ -1863,6 +2267,17 @@ document.addEventListener("input", function (e) {
       /^(f-|b-)/.test(e.target.id || "")) refreshFormPreviews();
 });
 document.addEventListener("change", function (e) {
+  if (e.target.id === "autoPriceToggle") {
+    autoPrice.enabled = e.target.checked;
+    saveAutoPricePref();
+    if (autoPrice.enabled) {
+      setPriceStatus("自動更新已開，即刻拉取最新已收市價格…");
+      updateAllPrices({});
+    } else {
+      setPriceStatus("自動更新已關；需要嗰陣撳「即時更新收市價」，或者喺每筆記錄用人手更新。");
+    }
+    return;
+  }
   if (document.getElementById("formOverlay").classList.contains("on") &&
       /^(f-|b-)/.test(e.target.id || "")) {
     if (e.target.id === "f-product") {
@@ -1896,7 +2311,24 @@ if (!storageOK) {
   var sw = document.getElementById("storageWarn");
   if (sw) sw.style.display = "block";
 }
+loadAutoPricePref();
 render();
+if (!autoPrice.enabled)
+  setPriceStatus("自動更新已關；需要嗰陣撳「即時更新收市價」，或者喺每筆記錄用人手更新。");
+/* 開 app 自動更新；之後返到前景／長時間開住，每 30 分鐘再拉一次，
+   咁朝早開 app 就會攞到港股尋日同美股最新收市。 */
+setTimeout(maybeAutoPrice, 350);
+function autoPriceDue() {
+  return autoPrice.enabled && !autoPrice.running &&
+    Date.now() - autoPrice.lastAttempt > 30 * 60 * 1000 &&
+    !document.getElementById("formOverlay").classList.contains("on");
+}
+document.addEventListener("visibilitychange", function () {
+  if (!document.hidden && autoPriceDue()) updateAllPrices({});
+});
+setInterval(function () {
+  if (!document.hidden && autoPriceDue()) updateAllPrices({});
+}, 5 * 60 * 1000);
 </script>
 </body>
 </html>
