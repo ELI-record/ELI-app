@@ -212,6 +212,12 @@
       .kv div span { display: block; color: var(--dim); font-size: 11.5px; }
       .card-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
       .reason { font-size: 12.5px; color: var(--dim); margin-top: 6px; }
+      .delivered-line {
+        margin: 0 0 10px; padding: 9px 12px; border-radius: 10px; font-size: 14px;
+        background: color-mix(in srgb, var(--down) 10%, var(--surface)); color: var(--down);
+      }
+      .delivered-line b { font-size: 15px; }
+      .delivered-line .sub { color: var(--dim); font-size: 12.5px; }
 
       /* ---------- forms / overlays ---------- */
       .overlay {
@@ -471,6 +477,7 @@ function esc(s) {
   });
 }
 function fmtMoney(v) { return v == null ? "—" : Math.round(v).toLocaleString("en-HK"); }
+function fmtMoneyCcy(ccy, v) { return v == null ? "—" : esc(ccy) + " " + fmtMoney(v); }
 function fmtPrice(v) {
   if (v == null) return "—";
   return v.toLocaleString("en-HK", { minimumFractionDigits: 2, maximumFractionDigits: v < 10 ? 3 : 2 });
@@ -670,11 +677,46 @@ var LIFECYCLE_META = {
   settled: { label: "已結算", cls: "b-dim" },
   executed: { label: "已接貨 (Executed)", cls: "b-red" }
 };
+/* 已結算收貨判定：跟返現有到期判定（到期收市價低過接貨價 Strike，
+   有 KI 嘅要同時到／跌穿 KI 水平），交收表現最差嗰隻（Worst Performer）。
+   提早贖回（status ko／有實際贖回日／KO 已觸發）同現金到期結算唔算收貨；
+   人手記錄 status「已接貨」就以記錄為準（例如 AKI 期間曾經 KI、
+   到期價已升返上 KI 之上，靠最新收市價判定唔到嗰陣，揀返「已接貨」就會顯示邊隻）。 */
+function deliveredEntryOf(t, today) {
+  var worst = worstEntryOf(t);
+  if (t.status === "ki") {
+    if (worst) return worst;
+    return t.basket.length === 1 ? { entry: t.basket[0], perf: null } : null;
+  }
+  if (t.status === "ko" || t.callDate) return null;
+  if (!worst) return null;
+  var matured = t.status === "matured" || (t.maturityDate != null && today >= t.maturityDate);
+  if (!matured) return null;
+  var ko = koEvaluation(t, today);
+  if (ko.triggered && (!ko.triggerDate || !t.maturityDate || ko.triggerDate <= t.maturityDate)) return null;
+  var u = worst.entry;
+  var strike = strikePriceOf(t, u);
+  if (u.closePrice == null || strike == null || u.closePrice >= strike) return null;
+  if (hasKI(t)) {
+    var kiPrice = ekiPriceOf(t, u);
+    if (kiPrice == null || u.closePrice > kiPrice) return null;
+  }
+  return worst;
+}
+function deliveredLabel(d) {
+  return d.entry.code + (d.entry.stockName ? " " + d.entry.stockName : "");
+}
 function lifecycleOf(t, today) {
   var ko = koEvaluation(t, today);
   var hasEvent = t.callDate != null || t.status !== "active" || (t.maturityDate != null && today > t.maturityDate);
-  if (t.settlementDate && today >= t.settlementDate && hasEvent)
+  if (t.settlementDate && today >= t.settlementDate && hasEvent) {
+    var delivered = deliveredEntryOf(t, today);
+    if (delivered)
+      return { stage: "settled", reason: "已結算：Settlement Date " + t.settlementDate + " 已過，已接貨 " +
+        deliveredLabel(delivered) + "（Worst Performer" +
+        (delivered.perf != null ? "，收市/期初 " + fmtRate(delivered.perf) : "") + "）" };
     return { stage: "settled", reason: "已結算：Settlement Date " + t.settlementDate + " 已過，產品已贖回／到期／接貨" };
+  }
   if (t.status === "ki")
     return { stage: "executed", reason: "已接貨：記錄顯示客戶已接貨 (Executed)" };
   if (t.maturityDate && today >= t.maturityDate) {
@@ -714,7 +756,8 @@ function tenorDetailFromDates(startDate, endDate, startIsFallback) {
 }
 function tenorDetailOf(t) { return tenorDetailFromDates(t.issueDate || t.tradeDate, t.maturityDate, t.issueDate == null); }
 function tenorMonthsOf(t) { var d = tenorDetailOf(t); return d ? d.months : null; }
-function fmtTenor(d) { return d.remainderDays > 0 ? d.months + " 個月 + " + d.remainderDays + " 日" : d.months + " 個月"; }
+/* Tenor 只顯示月數（完整曆月，唔四捨五入／進位），唔顯示剩餘日數 */
+function fmtTenor(d) { return d.months + " 個月"; }
 function monthlyInterestOf(t) {
   if (t.product === "PBE" || t.couponRate == null || t.notional == null) return null;
   return (t.notional * (t.couponRate / 100)) / 12;
@@ -965,14 +1008,27 @@ function tradeCard(t, today) {
   var tenor = tenorDetailOf(t);
   var ki = hasKI(t);
   var worst = worstEntryOf(t);
+  var delivered = life.stage === "settled" ? deliveredEntryOf(t, today) : null;
 
   var head = '<div class="card-head"><span class="code">' + esc(t.issuerCode || "（未填發行商編號）") + "</span>" +
     '<span class="badge b-dim">' + esc(t.product) + "</span>" +
     '<span class="who">' + esc(t.clientName) + " · " + esc(t.issuer) + " · RM " + esc(t.rmName || "—") + "</span>" +
     '<span class="spacer"></span>' +
-    '<span class="badge ' + meta.cls + '">' + meta.label + "</span>" +
+    (delivered
+      ? '<span class="badge b-red">已結算 · 已接貨</span>'
+      : '<span class="badge ' + meta.cls + '">' + meta.label + "</span>") +
     '<span class="badge b-dim">' + esc(xStatus) + "</span>" +
     (t.notional == null ? '<span class="badge b-red">待補金額</span>' : "") + "</div>";
+
+  var deliveredLine = "";
+  if (delivered) {
+    var dStrike = strikePriceOf(t, delivered.entry);
+    deliveredLine = '<p class="delivered-line">已接貨：<b>' + esc(deliveredLabel(delivered)) + "</b>" +
+      (delivered.perf != null
+        ? '<span class="sub">（Worst Performer，收市/期初 ' + fmtRate(delivered.perf) +
+          (dStrike != null ? "，接貨價 " + fmtPrice(dStrike) : "") + "）</span>"
+        : "") + "</p>";
+  }
 
   /* details table: one column per underlying */
   var colHead = "<tr><th></th>" + t.basket.map(function (u) {
@@ -1045,11 +1101,11 @@ function tradeCard(t, today) {
     "<div><span>Tenor（自動計）</span>" + (tenor ? fmtTenor(tenor) + (tenor.startIsFallback ? "（由 Trade Date 起計）" : "") : "—") + "</div>" +
     "<div><span>" + (t.product === "PBE" ? "Flat Coupon 下限票息率" : "票息率 Coupon") + "</span>" + fmtRate(t.couponRate) +
       (t.couponRate != null ? "（每月 " + (t.couponRate / 12).toFixed(2) + "%）" : "") + "</div>" +
-    "<div><span>本金 Principal</span>" + (t.notional == null ? "待補金額" : esc(t.currency) + " " + fmtMoney(t.notional)) + "</div>" +
-    "<div><span>每月利息 Monthly Interest</span>" + (mi == null ? "N/A" : fmtMoney(mi)) + "</div>" +
-    "<div><span>總回報 Total Return</span>" + (tr == null ? "—" : fmtMoney(tr)) + "</div>" +
-    "<div><span>Fee</span>" + (t.feeRate == null ? "—" : fmtRate(t.feeRate) + (fee != null ? "（" + fmtMoney(fee) + "）" : "")) + "</div>" +
-    (acc ? "<div><span>累計票息（Actual/365，至 " + acc.end + "）</span>" + fmtMoney(acc.amount) + "（" + acc.days + " 日）</div>" : "") +
+    "<div><span>本金 Principal</span>" + (t.notional == null ? "待補金額" : fmtMoneyCcy(t.currency, t.notional)) + "</div>" +
+    "<div><span>每月利息 Monthly Interest</span>" + (mi == null ? "N/A" : fmtMoneyCcy(t.currency, mi)) + "</div>" +
+    "<div><span>總回報 Total Return</span>" + (tr == null ? "—" : fmtMoneyCcy(t.currency, tr)) + "</div>" +
+    "<div><span>Fee</span>" + (t.feeRate == null ? "—" : fmtRate(t.feeRate) + (fee != null ? "（" + fmtMoneyCcy(t.currency, fee) + "）" : "")) + "</div>" +
+    (acc ? "<div><span>累計票息（Actual/365，至 " + acc.end + "）</span>" + fmtMoneyCcy(t.currency, acc.amount) + "（" + acc.days + " 日）</div>" : "") +
     (worst ? "<div><span>Worst Performer</span>" + esc(worst.entry.code) + " " + fmtRate(worst.perf) + " of initial</div>" : "") +
     "</div>";
 
@@ -1058,7 +1114,7 @@ function tradeCard(t, today) {
     var due = pbeTotalDueOf(t, today);
     pbe = '<div class="kv">' +
       "<div><span>實際回報 Actual Return</span>" + (t.actualReturnRate == null ? "未定" : fmtRate(t.actualReturnRate)) + "</div>" +
-      (due ? "<div><span>到期總額 Total Due</span>" + fmtMoney(due.total) + "</div>" : "") + "</div>";
+      (due ? "<div><span>到期總額 Total Due</span>" + fmtMoneyCcy(t.currency, due.total) + "</div>" : "") + "</div>";
   }
 
   var flagHtml = comp.flag && comp.info
@@ -1071,7 +1127,7 @@ function tradeCard(t, today) {
     '<button class="btn sm" data-action="update-price" data-id="' + t.id + '">更新收市價</button>' +
     '<button class="btn sm danger" data-action="delete-trade" data-id="' + t.id + '">刪除</button></div>';
 
-  return '<article class="card" id="card-' + t.id + '">' + head + table + dates + figs + pbe +
+  return '<article class="card" id="card-' + t.id + '">' + head + deliveredLine + table + dates + figs + pbe +
     flagHtml + '<p class="reason">' + esc(life.reason) + "</p>" +
     (t.notes ? '<p class="reason">備註：' + esc(t.notes) + "</p>" : "") + actions + "</article>";
 }
@@ -1275,7 +1331,7 @@ function refreshFormPreviews() {
   if (tp) tp.innerHTML = tenor
     ? "Tenor（自動計）：<b>" + fmtTenor(tenor) + "</b> — 由 " + (d.issueDate || d.tradeDate) +
       (d.issueDate ? "" : "（未填 Issue Date，用 Trade Date）") + " 計到 Expiry " + d.maturityDate +
-      "；唔足一個月嘅 " + tenor.remainderDays + " 日唔會當一個月，亦唔會四捨五入。"
+      "；只計完整曆月，唔足一個月唔會當一個月，亦唔會四捨五入。"
     : "Tenor：填好 Issue Date（或 Trade Date）同 Expiry Date 之後自動計。";
   var comp = comparableOfTrade(d);
   var fp = document.getElementById("flagPreview");
@@ -1292,7 +1348,7 @@ function refreshFormPreviews() {
     var mi = monthlyInterestOf(d), tr = totalReturnOf(d);
     fg.innerHTML = "<b>每隻股票嘅衍生價（按上面水平自動計）</b><br>" +
       (lines.length ? lines.join("<br>") : "填好股票代號同意初價之後顯示。") +
-      "<br>每月利息：" + (mi == null ? "N/A" : fmtMoney(mi)) + " · 總回報：" + (tr == null ? "—" : fmtMoney(tr)) +
+      "<br>每月利息：" + (mi == null ? "N/A" : fmtMoneyCcy(d.currency, mi)) + " · 總回報：" + (tr == null ? "—" : fmtMoneyCcy(d.currency, tr)) +
       (d.couponRate != null ? "<br>Coupon 儲存時會向上調整為 " + fmtRate(roundCouponUp(d.couponRate)) + "（÷12 後啱好兩位小數）" : "");
   }
 }
