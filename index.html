@@ -218,6 +218,7 @@
       }
       .delivered-line b { font-size: 15px; }
       .delivered-line .sub { color: var(--dim); font-size: 12.5px; }
+      .delivered-line .btn { margin-left: 8px; vertical-align: 1px; }
 
       /* ---------- forms / overlays ---------- */
       .overlay {
@@ -488,6 +489,16 @@ function fmtPct(v) {
   return (v > 0 ? "+" : "") + v.toFixed(2) + "%";
 }
 function fmtPp(v) { return (v > 0 ? "+" : "") + v.toFixed(2) + "pp"; }
+function fmtMoney2Ccy(ccy, v) {
+  return v == null ? "—" : esc(ccy) + " " +
+    v.toLocaleString("en-HK", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function fmtShares(v) {
+  if (v == null) return "—";
+  return Number.isInteger(v) ? v.toLocaleString("en-HK")
+    : v.toLocaleString("en-HK", { maximumFractionDigits: 2 });
+}
+function fmtFxRate(v) { return v == null ? "—" : (v >= 1 ? v.toFixed(4) : v.toFixed(6)); }
 
 /* ================= dates ================= */
 function pad2(n) { return String(n).padStart(2, "0"); }
@@ -706,6 +717,42 @@ function deliveredEntryOf(t, today) {
 function deliveredLabel(d) {
   return d.entry.code + (d.entry.stockName ? " " + d.entry.stockName : "");
 }
+/* 接貨股數（每張 ELI 面值 10,000 本金貨幣）：
+   張數 = 本金 ÷ 10,000；匯率拎到期日 spot（1 單位本金貨幣 = 匯率 單位股票貨幣，
+   假期用之前最近營業日，自動拉取；拉唔到／同 confirmation 唔同可人手改，存喺該筆記錄）；
+   每張股數 = 向下取整（10,000 × 匯率 ÷ 接貨價 Strike）；總股數 = 每張股數 × 張數；
+   Odd lot 現金（本金貨幣）= 本金 − 總股數 × Strike ÷ 匯率。
+   本金同股票同一貨幣匯率 = 1，唔使拉匯率。
+   驗證（用戶實際數字）：AUD 140,000 = 14 張，9988 Strike 104.98 HKD，
+   到期匯率約 5.26238 → 每張 ⌊10,000×5.26238÷104.98⌋ = 501 股，
+   總共 7,014 股，odd lot 現金 AUD 76.58。 */
+function stockCcyOf(entry) { return entry.market === "US" ? "USD" : "HKD"; }
+function deliveryFxForDate(t) { return t.maturityDate || t.settlementDate || null; }
+function deliveryFxOf(t, delivered) {
+  var stockCcy = stockCcyOf(delivered.entry);
+  var pair = t.currency + "/" + stockCcy;
+  if (t.currency === stockCcy)
+    return { rate: 1, date: null, source: "same", pair: pair, stockCcy: stockCcy };
+  if (t.deliveryFxRate != null && t.deliveryFxRate > 0 &&
+      t.deliveryFxPair === pair && (t.deliveryFxFor || null) === deliveryFxForDate(t))
+    return { rate: t.deliveryFxRate, date: t.deliveryFxDate || null,
+      source: t.deliveryFxSource || "auto", pair: pair, stockCcy: stockCcy };
+  return null;
+}
+function deliverySharesOf(t, delivered) {
+  var strike = strikePriceOf(t, delivered.entry);
+  var fx = deliveryFxOf(t, delivered);
+  var base = { strike: strike, fx: fx, stockCcy: stockCcyOf(delivered.entry),
+    pair: t.currency + "/" + stockCcyOf(delivered.entry),
+    units: t.notional != null ? t.notional / 10000 : null };
+  if (t.notional == null || strike == null || strike <= 0) { base.pending = "terms"; return base; }
+  if (!fx) { base.pending = "fx"; return base; }
+  base.perUnit = Math.floor((10000 * fx.rate) / strike + 1e-9);
+  base.totalShares = base.perUnit * base.units;
+  base.oddLot = t.notional - (base.totalShares * strike) / fx.rate;
+  if (Math.abs(base.oddLot) < 0.005) base.oddLot = 0;
+  return base;
+}
 function lifecycleOf(t, today) {
   var ko = koEvaluation(t, today);
   var hasEvent = t.callDate != null || t.status !== "active" || (t.maturityDate != null && today > t.maturityDate);
@@ -853,6 +900,14 @@ function buildAlerts(list, today) {
 /* ================= UI state ================= */
 var ui = { q: "", lifecycle: "all", alertFilter: null };
 var editingId = null;
+/* 到期匯率自動拉取狀態（今次開 app 內）：attempted 防止重複拉／無限 render，
+   fetching 俾張卡顯示「拉取緊」。人手改匯率會清走對應 attempted。 */
+var deliveryFxAttempted = {};
+var deliveryFxFetching = {};
+function deliveryFxKey(t, delivered) {
+  return t.id + "|" + t.currency + "/" + stockCcyOf(delivered.entry) +
+    "|" + (deliveryFxForDate(t) || "");
+}
 
 function toast(msg, isErr) {
   var el = document.getElementById("toast");
@@ -876,6 +931,7 @@ function render() {
   renderAlertList(alerts);
   renderChips(today);
   renderCcy(today);
+  ensureDeliveryFx(today);
   renderList(today);
 }
 /* 頂部總數（跟舊版）：左邊進行中筆數，右邊總筆數同按貨幣分嘅金額總數；
@@ -1022,12 +1078,35 @@ function tradeCard(t, today) {
 
   var deliveredLine = "";
   if (delivered) {
-    var dStrike = strikePriceOf(t, delivered.entry);
-    deliveredLine = '<p class="delivered-line">已接貨：<b>' + esc(deliveredLabel(delivered)) + "</b>" +
-      (delivered.perf != null
-        ? '<span class="sub">（Worst Performer，收市/期初 ' + fmtRate(delivered.perf) +
-          (dStrike != null ? "，接貨價 " + fmtPrice(dStrike) : "") + "）</span>"
-        : "") + "</p>";
+    var ds = deliverySharesOf(t, delivered);
+    var fxBtn = ds.fx && ds.fx.source === "same" ? ""
+      : '<button class="btn sm" data-action="edit-delivery-fx" data-id="' + t.id + '">' +
+        (ds.pending === "fx" ? "輸入匯率" : "改匯率") + "</button>";
+    var main = "已接貨：<b>" + esc(deliveredLabel(delivered)) + "</b>";
+    var sub = "";
+    if (ds.pending === "terms") {
+      sub = '<span class="sub">（未有齊本金／接貨價，計唔到股數）</span>';
+    } else if (ds.pending === "fx") {
+      var fxKey = deliveryFxKey(t, delivered);
+      sub = '<span class="sub">（股數待到期匯率 ' + esc(ds.pair) +
+        (deliveryFxFetching[fxKey] ? "，拉取緊…"
+          : deliveryFxAttempted[fxKey] ? "，自動拉唔到，可人手輸入 confirmation 匯率"
+          : "，到期日未到／未拉取，可人手輸入") + "）</span>";
+    } else {
+      main += " · <b class='num'>" + fmtShares(ds.totalShares) + " 股</b>" +
+        " · Odd lot 現金 <b class='num'>" + fmtMoney2Ccy(t.currency, ds.oddLot) + "</b>";
+      sub = '<br><span class="sub">' + fmtShares(ds.units) + " 張 × 每張 " + fmtShares(ds.perUnit) +
+        " 股 · 接貨價 " + fmtPrice(ds.strike) + " " + esc(ds.stockCcy) + " · " +
+        (ds.fx.source === "same"
+          ? "本金同股票同一貨幣，匯率 1"
+          : "到期匯率 " + esc(ds.pair) + " " + fmtFxRate(ds.fx.rate) +
+            (ds.fx.date ? "（" + ds.fx.date + "）" : "") +
+            (ds.fx.source === "manual" ? "（人手輸入）" : "（自動）") +
+            (t.currency === "CNH" ? "，CNH 以 CNY 參考匯率計" : "")) +
+        (delivered.perf != null ? " · Worst Performer 收市/期初 " + fmtRate(delivered.perf) : "") +
+        "</span>";
+    }
+    deliveredLine = '<p class="delivered-line">' + main + fxBtn + sub + "</p>";
   }
 
   /* details table: one column per underlying */
@@ -1142,6 +1221,8 @@ function blankDraft() {
     issuerCode: "", strikeRatio: null, couponRate: null, initialPrice: null,
     feeRate: null, feeUnit: "%", couponBarrier: null, callBarrier: null,
     actualReturnRate: null, koType: "Daily", koLevel: null, kiType: "None", kiLevel: null,
+    deliveryFxRate: null, deliveryFxDate: null, deliveryFxSource: null,
+    deliveryFxPair: null, deliveryFxFor: null,
     status: "active", notes: "",
     basket: [{ code: "", market: "HK", stockName: "", initialPrice: null, initialPriceDate: null,
       initialPricePending: false, closePrice: null, closeChange: null, closeChangePercent: null,
@@ -1319,6 +1400,11 @@ function readFormDraft() {
     couponBarrier: document.getElementById("f-couponbarrier") ? num("f-couponbarrier") : (old ? old.couponBarrier : null),
     callBarrier: document.getElementById("f-callbarrier") ? num("f-callbarrier") : (old ? old.callBarrier : null),
     actualReturnRate: document.getElementById("f-actualreturn") ? num("f-actualreturn") : (old ? old.actualReturnRate : null),
+    deliveryFxRate: old ? (old.deliveryFxRate != null ? old.deliveryFxRate : null) : null,
+    deliveryFxDate: old ? (old.deliveryFxDate || null) : null,
+    deliveryFxSource: old ? (old.deliveryFxSource || null) : null,
+    deliveryFxPair: old ? (old.deliveryFxPair || null) : null,
+    deliveryFxFor: old ? (old.deliveryFxFor || null) : null,
     notes: str("f-notes"), basket: basket,
     market: first.market, underlying: first.code, stockName: first.stockName || "",
     initialPrice: first.initialPrice
@@ -1427,6 +1513,125 @@ function savePrice() {
   if (first) { t.initialPrice = first.initialPrice; }
   persist(); closeModal(); render();
   toast("收市價已更新，狀態同提醒已重新計過。");
+}
+/* 自動拉取已結算接貨記錄嘅到期日匯率（Frankfurter／ECB 參考匯率）：
+   假期／週末嗰日冇匯率嗰陣，來源會俾之前最近營業日嘅匯率同日期。
+   只傳送貨幣同到期日，唔傳送任何客戶資料。拉到就存入該筆記錄；
+   拉唔到就留待人手輸入，唔會估一個匯率出嚟。 */
+function ensureDeliveryFx(today) {
+  var jobs = [];
+  trades.forEach(function (t) {
+    if (lifecycleOf(t, today).stage !== "settled") return;
+    var delivered = deliveredEntryOf(t, today);
+    if (!delivered) return;
+    var ds = deliverySharesOf(t, delivered);
+    if (ds.pending !== "fx") return;
+    var forDate = deliveryFxForDate(t);
+    if (!forDate || forDate > today) return;
+    var key = deliveryFxKey(t, delivered);
+    if (deliveryFxAttempted[key] || deliveryFxFetching[key]) return;
+    deliveryFxAttempted[key] = true;
+    deliveryFxFetching[key] = true;
+    jobs.push({ t: t, delivered: delivered, key: key, forDate: forDate, pair: ds.pair });
+  });
+  if (jobs.length === 0) return;
+  var changed = false;
+  function run(i) {
+    if (i >= jobs.length) {
+      jobs.forEach(function (j) { delete deliveryFxFetching[j.key]; });
+      if (changed) persist();
+      render();
+      return;
+    }
+    var job = jobs[i];
+    var base = job.t.currency === "CNH" ? "CNY" : job.t.currency;
+    var symbol = stockCcyOf(job.delivered.entry);
+    fetchJson("https://api.frankfurter.dev/v1/" + job.forDate +
+      "?base=" + encodeURIComponent(base) + "&symbols=" + encodeURIComponent(symbol), 9000)
+      .then(function (j) {
+        var rate = j && j.rates ? Number(j.rates[symbol]) : NaN;
+        var date = j && /^\d{4}-\d{2}-\d{2}$/.test(j.date || "") ? j.date : null;
+        /* 期間用戶可能已人手入咗匯率，或者記錄已改／已刪：唔好覆寫 */
+        var still = trades.find(function (x) { return x.id === job.t.id; });
+        if (still === job.t && rate > 0 && date && date <= job.forDate &&
+            !deliveryFxOf(job.t, job.delivered)) {
+          job.t.deliveryFxRate = rate;
+          job.t.deliveryFxDate = date;
+          job.t.deliveryFxSource = "auto";
+          job.t.deliveryFxPair = job.pair;
+          job.t.deliveryFxFor = job.forDate;
+          changed = true;
+        }
+      }, function () { /* 拉唔到：張卡會顯示可人手輸入 */ })
+      .then(function () { run(i + 1); });
+  }
+  run(0);
+}
+var fxTradeId = null;
+function deliveryFxPreview(t, delivered, rate) {
+  if (!(rate > 0)) return "入匯率之後即刻計俾你睇：每張股數、總股數同 odd lot 現金。";
+  var strike = strikePriceOf(t, delivered.entry);
+  if (t.notional == null || strike == null || strike <= 0) return "未有齊本金／接貨價，計唔到股數。";
+  var units = t.notional / 10000;
+  var perUnit = Math.floor((10000 * rate) / strike + 1e-9);
+  var total = perUnit * units;
+  var odd = t.notional - (total * strike) / rate;
+  if (Math.abs(odd) < 0.005) odd = 0;
+  return fmtShares(units) + " 張 × 每張 " + fmtShares(perUnit) + " 股 = <b>" +
+    fmtShares(total) + " 股</b> · Odd lot 現金 <b>" + fmtMoney2Ccy(t.currency, odd) + "</b>";
+}
+function openDeliveryFx(id) {
+  var t = trades.find(function (x) { return x.id === id; });
+  if (!t) return;
+  var today = todayISO();
+  var delivered = deliveredEntryOf(t, today);
+  if (!delivered) { toast("呢筆未判定為已接貨，唔使入接貨匯率。", true); return; }
+  fxTradeId = id;
+  var ds = deliverySharesOf(t, delivered);
+  var forDate = deliveryFxForDate(t);
+  openModal("<h3>接貨到期匯率 — " + esc(t.issuerCode || t.clientName) + "</h3>" +
+    "<p>已接貨：<b>" + esc(deliveredLabel(delivered)) + "</b> · 本金 " +
+    (t.notional == null ? "待補" : fmtMoneyCcy(t.currency, t.notional)) +
+    "（" + fmtShares(ds.units) + " 張，每張 10,000）· 接貨價 " + fmtPrice(ds.strike) +
+    " " + esc(ds.stockCcy) + "</p>" +
+    '<p class="small dim">匯率拎到期日（' + esc(forDate || "未填") + "）spot：1 " + esc(t.currency) +
+    " = 幾多 " + esc(ds.stockCcy) + "。自動拉取用 ECB 參考匯率，假期用之前最近營業日；" +
+    "如果同發行商 confirmation 嘅數字唔同，喺下面人手改，儲存後會跟住呢筆記錄。" +
+    (t.currency === "CNH" ? "CNH 自動拉取以 CNY 參考匯率計。" : "") + "</p>" +
+    '<div class="fgrid">' +
+    fInput("fx-rate", "到期匯率 " + ds.pair, ds.fx ? ds.fx.rate : "", 'inputmode="decimal"') +
+    fDate("fx-date", "匯率日期", (ds.fx && ds.fx.date) || forDate) +
+    "</div>" +
+    '<div class="preview" id="fxPreview">' + deliveryFxPreview(t, delivered, ds.fx ? ds.fx.rate : null) + "</div>" +
+    '<div class="fileline"><button class="btn primary" data-action="save-delivery-fx">儲存匯率</button>' +
+    '<button class="btn" data-action="auto-delivery-fx">重新自動拉取到期匯率</button>' +
+    '<button class="btn" data-action="close-modal">取消</button></div>' +
+    '<p class="small dim">自動拉取只傳送貨幣同到期日，唔會傳送客戶資料。</p>');
+}
+function saveDeliveryFx() {
+  var t = trades.find(function (x) { return x.id === fxTradeId; });
+  if (!t) return;
+  var delivered = deliveredEntryOf(t, todayISO());
+  if (!delivered) { closeModal(); return; }
+  var rate = num("fx-rate");
+  if (!(rate > 0)) { toast("請入大過 0 嘅匯率。", true); return; }
+  t.deliveryFxRate = rate;
+  t.deliveryFxDate = dateVal("fx-date") || deliveryFxForDate(t);
+  t.deliveryFxSource = "manual";
+  t.deliveryFxPair = t.currency + "/" + stockCcyOf(delivered.entry);
+  t.deliveryFxFor = deliveryFxForDate(t);
+  persist(); closeModal(); render();
+  toast("接貨匯率已儲存，股數同 odd lot 現金已重新計過。");
+}
+function autoDeliveryFx() {
+  var t = trades.find(function (x) { return x.id === fxTradeId; });
+  if (!t) return;
+  var delivered = deliveredEntryOf(t, todayISO());
+  t.deliveryFxRate = null; t.deliveryFxDate = null; t.deliveryFxSource = null;
+  t.deliveryFxPair = null; t.deliveryFxFor = null;
+  if (delivered) delete deliveryFxAttempted[deliveryFxKey(t, delivered)];
+  persist(); closeModal(); render();
+  toast("拉取緊到期匯率…拉唔到嗰陣張卡會提示人手輸入。");
 }
 function askDelete(id) {
   var t = trades.find(function (x) { return x.id === id; });
@@ -1719,6 +1924,11 @@ function previewCsv(text) {
       couponBarrier: existing ? existing.couponBarrier : null,
       callBarrier: existing ? existing.callBarrier : null,
       actualReturnRate: existing ? existing.actualReturnRate : null,
+      deliveryFxRate: existing ? (existing.deliveryFxRate != null ? existing.deliveryFxRate : null) : null,
+      deliveryFxDate: existing ? (existing.deliveryFxDate || null) : null,
+      deliveryFxSource: existing ? (existing.deliveryFxSource || null) : null,
+      deliveryFxPair: existing ? (existing.deliveryFxPair || null) : null,
+      deliveryFxFor: existing ? (existing.deliveryFxFor || null) : null,
       status: String(col(row, "Called?") || "").trim().toUpperCase() === "Y" ? "ko" : (existing ? existing.status : "active"),
       notes: existing ? existing.notes : "", basket: basket,
       market: basket.length ? basket[0].market : "HK",
@@ -1820,6 +2030,11 @@ function normalizeImported(raw) {
     couponBarrier: raw.couponBarrier != null ? raw.couponBarrier : null,
     callBarrier: raw.callBarrier != null ? raw.callBarrier : null,
     actualReturnRate: raw.actualReturnRate != null ? raw.actualReturnRate : null,
+    deliveryFxRate: raw.deliveryFxRate != null ? raw.deliveryFxRate : null,
+    deliveryFxDate: raw.deliveryFxDate || null,
+    deliveryFxSource: raw.deliveryFxSource || null,
+    deliveryFxPair: raw.deliveryFxPair || null,
+    deliveryFxFor: raw.deliveryFxFor || null,
     koType: raw.koType || null, koLevel: raw.koLevel != null ? raw.koLevel : null,
     kiType: raw.kiType || "None", kiLevel: raw.kiLevel != null ? raw.kiLevel : null,
     status: raw.status || "active", notes: raw.notes || "", basket: basket
@@ -2283,6 +2498,9 @@ document.addEventListener("click", function (e) {
   }
   else if (a === "update-price") openPriceUpdate(el.getAttribute("data-id"));
   else if (a === "save-price") savePrice();
+  else if (a === "edit-delivery-fx") openDeliveryFx(el.getAttribute("data-id"));
+  else if (a === "save-delivery-fx") saveDeliveryFx();
+  else if (a === "auto-delivery-fx") autoDeliveryFx();
   else if (a === "delete-trade") askDelete(el.getAttribute("data-id"));
   else if (a === "confirm-delete") {
     trades = trades.filter(function (x) { return x.id !== el.getAttribute("data-id"); });
@@ -2319,6 +2537,15 @@ function openFormKeep(d) {
 }
 document.addEventListener("input", function (e) {
   if (e.target.id === "search") { ui.q = e.target.value; renderList(todayISO()); return; }
+  if (e.target.id === "fx-rate") {
+    var t = trades.find(function (x) { return x.id === fxTradeId; });
+    var pv = document.getElementById("fxPreview");
+    if (t && pv) {
+      var delivered = deliveredEntryOf(t, todayISO());
+      if (delivered) pv.innerHTML = deliveryFxPreview(t, delivered, num("fx-rate"));
+    }
+    return;
+  }
   if (document.getElementById("formOverlay").classList.contains("on") &&
       /^(f-|b-)/.test(e.target.id || "")) refreshFormPreviews();
 });
