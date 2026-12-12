@@ -11,6 +11,7 @@
     <meta name="apple-mobile-web-app-title" content="ELI 記錄" />
     <meta name="application-name" content="ELI 記錄" />
     <meta name="description" content="FCN / PBE 客戶 ELI 交易記錄（分享版）" />
+    <script>try{var __t=localStorage.getItem("eli-fenxiang-theme-v1");if(__t&&__t!=="system")document.documentElement.setAttribute("data-theme",__t);}catch(e){}</script>
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" sizes="180x180" href="image.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="image.png" />
@@ -33,6 +34,7 @@
         --down: #b42318;
         --blue: #175cd3;
         --teal: #0f766e;
+        --on-gold: #10243e;
         --radius: 12px;
       }
       @media (prefers-color-scheme: dark) {
@@ -51,8 +53,59 @@
           --down: #f97066;
           --blue: #84adff;
           --teal: #2dd4bf;
+          --on-gold: #10243e;
         }
       }
+      /* ---------- themes（跟系統 = 上面 light/dark；其餘強制配色）---------- */
+      :root[data-theme="navy"] { color-scheme: dark;
+        --bg:#0b1522; --surface:#152238; --surface2:#1b2c47; --text:#eef2f7;
+        --dim:#93a3b8; --border:#263650; --accent:#d9b45c; --on-accent:#10243e;
+        --gold:#d9b45c; --gold-ink:#d9b45c; --on-gold:#10243e;
+        --up:#32d583; --down:#f97066; --blue:#84adff; --teal:#2dd4bf; }
+      :root[data-theme="grey"] { color-scheme: dark;
+        --bg:#17181a; --surface:#222428; --surface2:#2c2f34; --text:#f2f3f5;
+        --dim:#a7adb8; --border:#3a3e45; --accent:#e8e8e8; --on-accent:#17181a;
+        --gold:#c9a86a; --gold-ink:#dcc08a; --on-gold:#1a1408;
+        --up:#32d583; --down:#f97066; --blue:#84adff; --teal:#2dd4bf; }
+      :root[data-theme="black"] { color-scheme: dark;
+        --bg:#000000; --surface:#0d0d0f; --surface2:#17171a; --text:#f5f5f7;
+        --dim:#a1a1aa; --border:#2c2c30; --accent:#f5f5f7; --on-accent:#000000;
+        --gold:#d9b45c; --gold-ink:#e3c878; --on-gold:#141003;
+        --up:#32d583; --down:#f97066; --blue:#84adff; --teal:#2dd4bf; }
+      :root[data-theme="light"] { color-scheme: light;
+        --bg:#f4f6f9; --surface:#ffffff; --surface2:#eef2f7; --text:#16283f;
+        --dim:#5b6b7f; --border:#dde3ec; --accent:#10243e; --on-accent:#ffffff;
+        --gold:#b98a2f; --gold-ink:#8a6414; --on-gold:#10243e;
+        --up:#067647; --down:#b42318; --blue:#175cd3; --teal:#0f766e; }
+      :root[data-theme="green"] { color-scheme: dark;
+        --bg:#0a1f18; --surface:#122b21; --surface2:#19382c; --text:#eaf5ef;
+        --dim:#a8c2b2; --border:#26503f; --accent:#7fd1a8; --on-accent:#0a1f18;
+        --gold:#d9b45c; --gold-ink:#e3c878; --on-gold:#141003;
+        --up:#32d583; --down:#ff8a7a; --blue:#84adff; --teal:#2dd4bf; }
+      :root[data-theme="burgundy"] { color-scheme: dark;
+        --bg:#220d12; --surface:#33141c; --surface2:#421b25; --text:#f7ecee;
+        --dim:#cdaab2; --border:#5a2a36; --accent:#e8a2b0; --on-accent:#2a0d13;
+        --gold:#d9b45c; --gold-ink:#e3c878; --on-gold:#1c1206;
+        --up:#32d583; --down:#ff8a7a; --blue:#a8c4ff; --teal:#2dd4bf; }
+      /* theme picker */
+      #themePicker { display:none; position:fixed; inset:0; z-index:130;
+        background:rgba(4,12,24,.55); align-items:flex-end; justify-content:center; }
+      #themePicker.on { display:flex; }
+      .theme-sheet { background:var(--surface); color:var(--text); width:100%;
+        max-width:520px; border-radius:16px 16px 0 0; padding:18px;
+        padding-bottom:max(18px, env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)); }
+      @media (min-width:640px){ #themePicker{align-items:center} .theme-sheet{border-radius:16px} }
+      .theme-opt { display:flex; align-items:center; gap:12px; width:100%;
+        text-align:left; background:var(--surface2); color:var(--text);
+        border:1px solid var(--border); border-radius:12px; padding:12px 14px;
+        margin-top:8px; font-weight:600; }
+      .theme-opt.sel { outline:2px solid var(--gold); outline-offset:1px; }
+      .theme-opt .swatches { display:inline-flex; gap:4px; }
+      .theme-opt .sw { width:20px; height:20px; border-radius:50%;
+        border:1px solid var(--border); display:inline-block; }
+      .theme-opt .tick { margin-left:auto; font-weight:800; color:var(--gold-ink); }
+      .head-row { display:flex; align-items:flex-start; gap:12px; }
+      .head-row .spacer { flex:1; }
       * { box-sizing: border-box; }
       html { -webkit-text-size-adjust: 100%; }
       body {
@@ -149,9 +202,23 @@
       }
       .tile b { display: block; font-size: 20px; line-height: 1.2; }
       .tile span { font-size: 11.5px; color: var(--dim); letter-spacing: .02em; }
+      .tile { position: relative; }
       .tile.hot { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 14%, var(--surface)); }
       .tile.hot b { color: var(--gold-ink); }
-      .tile.sel { outline: 2px solid var(--gold); outline-offset: 1px; }
+      /* 選中狀態要同「有數目」一眼分到：金色實心底＋深色字＋
+         白色內框＋右上角剔號；有數目未選中維持金色外框淡底，
+         零數目維持暗色。 */
+      .tile.sel {
+        background: var(--gold); border-color: var(--gold); color: var(--on-gold);
+        outline: 2px solid var(--text); outline-offset: 2px;
+        box-shadow: inset 0 0 0 2px #ffffff;
+      }
+      .tile.sel b, .tile.sel span { color: var(--on-gold); }
+      .tile.sel span { font-weight: 700; }
+      .tile-check {
+        position: absolute; top: 4px; right: 7px; font-size: 14px;
+        font-weight: 800; line-height: 1; color: var(--on-gold);
+      }
       .banner {
         display: none; margin-top: 10px; padding: 9px 12px; border-radius: 10px;
         background: color-mix(in srgb, var(--gold) 16%, var(--surface));
@@ -227,7 +294,7 @@
       }
       a.btn { text-decoration: none; display: inline-block; line-height: 1.5; }
       .btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-      .btn.goldbtn { background: var(--gold); border-color: var(--gold); color: #10243e; }
+      .btn.goldbtn { background: var(--gold); border-color: var(--gold); color: var(--on-gold); }
       .btn.danger { color: var(--down); border-color: color-mix(in srgb, var(--down) 40%, var(--border)); }
       .btn.sm { padding: 5px 10px; font-size: 13px; min-height: 2rem; }
       .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
@@ -337,7 +404,7 @@
         position: fixed; left: 50%; transform: translateX(-50%);
         bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 14px);
         background: var(--accent); color: var(--on-accent); padding: 10px 16px; border-radius: 10px;
-        font-size: 14px; z-index: 80; display: none; max-width: 92vw; text-align: center;
+        font-size: 14px; z-index: 120; display: none; max-width: 92vw; text-align: center;
         box-shadow: 0 6px 24px rgba(0,0,0,.25);
       }
       #toast.on { display: block; }
@@ -358,11 +425,46 @@
       .ccy-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
       .ccy-table td, .ccy-table th { padding: 5px 4px; border-top: 1px solid var(--border); text-align: right; }
       .ccy-table td:first-child, .ccy-table th:first-child { text-align: left; }
+      /* ---------- password lock ---------- */
+      body.locked main, body.locked .overlay { display: none !important; }
+      #lockScreen {
+        display: none; position: fixed; inset: 0; z-index: 100; overflow-y: auto;
+        background: var(--bg); color: var(--text);
+        padding: calc(24px + env(safe-area-inset-top, 0px)) 16px
+          max(24px, env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      body.locked #lockScreen { display: block; }
+      .lock-card {
+        max-width: 440px; margin: 6vh auto 0; background: var(--surface);
+        border: 1px solid var(--border); border-radius: 16px; padding: 22px 20px;
+      }
+      .lock-card h1 { margin-top: 0; }
+      .lock-card label.f { margin-top: 12px; }
+      .lock-err { color: var(--down); font-weight: 600; min-height: 1.5em; margin: 10px 0 0; }
+      .hint-warn { color: var(--down); font-weight: 700; }
+      .lock-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+      .lock-actions .btn { width: 100%; padding: 11px 14px; }
+      .forgot-box {
+        display: none; margin-top: 16px; padding: 12px 14px; border-radius: 10px;
+        border: 1px solid var(--border); background: var(--surface2); font-size: 14px;
+      }
+      .forgot-box.on { display: block; }
+      .forgot-box .hint-text { font-weight: 700; overflow-wrap: anywhere; }
     </style>
   </head>
-  <body>
+  <body class="locked">
+    <div id="lockScreen" role="dialog" aria-modal="true" aria-label="密碼鎖">
+      <div class="lock-card" id="lockCard"></div>
+    </div>
+    <div id="themePicker" role="dialog" aria-modal="true" aria-label="主題配色">
+      <div class="theme-sheet" id="themeSheet"></div>
+    </div>
     <main>
-      <h1>ELI 記錄</h1>
+      <div class="head-row">
+        <h1>ELI 記錄</h1>
+        <span class="spacer"></span>
+        <button class="btn sm" data-action="theme-open" aria-label="更改主題配色">主題配色</button>
+      </div>
       <p class="dim small" style="margin:0">FCN / PBE 客戶交易記錄 · 發行商 BNP、GS、UBS、HSBC</p>
 
       <div class="embed-note" id="embedNote" role="alert">
@@ -420,6 +522,8 @@
         <p class="small dim" style="margin-top:0">
           換電話或者清瀏覽器資料之前，記得先匯出 JSON 備份，存入你自己嘅 Google Drive；
           之後喺新裝置匯入返同一個檔案就得。每位 RM 只匯入自己嘅備份，客戶資料就唔會撈亂。
+          本機記錄已用你嘅 app 密碼加密儲存；匯出備份嗰陣亦可自定備份密碼加密
+          （可以同 app 密碼唔同），唔記得備份密碼就開唔返嗰份備份。
         </p>
         <p id="storageWarn" class="small" style="display:none;color:var(--down);margin:0 0 10px">
           注意：呢個瀏覽器環境用唔到裝置儲存（例如分享頁嵌入框或者私密瀏覽模式），
@@ -428,15 +532,15 @@
         </p>
         <h3>匯出</h3>
         <div class="fileline">
-          <button class="btn goldbtn" data-action="export-json">匯出 JSON 備份（完整）</button>
-          <button class="btn" data-action="export-json-copy">複製 JSON 備份文字</button>
-          <button class="btn" data-action="export-csv">匯出 CSV（Excel「ELI data」格式）</button>
+          <button class="btn goldbtn" data-action="export-json">匯出 JSON 備份（完整，可加密）</button>
+          <button class="btn" data-action="export-json-copy">複製 JSON 備份文字（可加密）</button>
+          <button class="btn" data-action="export-csv">匯出 CSV（可加密／Excel 格式）</button>
         </div>
-        <p class="small dim">如果撳「匯出」冇下載到檔案（有啲瀏覽器會封鎖嵌入頁下載），改用「複製 JSON 備份文字」，貼去任何文件存成 .json 就得。</p>
+        <p class="small dim">匯出嗰陣填備份密碼就會出加密檔，匯入要入返密碼；留空就出明文（CSV 明文先可以直接用 Excel 開）。如果撳「匯出」冇下載到檔案（有啲瀏覽器會封鎖嵌入頁下載），改用「複製 JSON 備份文字」，貼去任何文件存成 .json 就得。舊版明文 JSON／CSV 備份仍然匯入到。</p>
         <h3 style="margin-top:16px">匯入</h3>
         <div class="fileline">
           <label class="f" style="flex:1 1 240px"><span>JSON 備份檔（.json）</span>
-            <input type="file" id="jsonFile" aria-label="JSON 備份檔" accept=".json,application/json" /></label>
+            <input type="file" id="jsonFile" aria-label="JSON 備份檔" accept=".json,application/json,.elicrypt" /></label>
           <button class="btn" data-action="import-json">匯入 JSON</button>
         </div>
         <div class="fileline">
@@ -448,8 +552,8 @@
         </div>
         <p class="small dim">貼士：檔案如果存喺 iCloud 而未下載落部機，瀏覽器會讀唔到；先喺「檔案」app 撳住個檔下載落嚟，或者改用貼上文字匯入。</p>
         <div class="fileline">
-          <label class="f" style="flex:1 1 240px"><span>Excel「ELI data」CSV（.csv）</span>
-            <input type="file" id="csvFile" aria-label="Excel ELI data CSV 檔案" accept=".csv,text/csv" /></label>
+          <label class="f" style="flex:1 1 240px"><span>Excel「ELI data」CSV 或加密 CSV 檔（.csv／.json）</span>
+            <input type="file" id="csvFile" aria-label="Excel ELI data CSV 檔案" accept=".csv,text/csv,.json,application/json,.elicrypt" /></label>
           <button class="btn" data-action="preview-csv">預覽 CSV 匯入</button>
         </div>
         <p class="small dim">CSV 匯入會先出預覽（新增／更新／問題逐行列明，金額缺失會自動補或標示待補），確認之後先會寫入。日期欄接受 Excel 嘅地區格式（YYYY-MM-DD、YYYY/MM/DD、DD/MM/YYYY 都得），唔使喺 Excel 改格式。</p>
@@ -458,10 +562,19 @@
         </div>
       </section>
 
+      <section class="panel" id="security" aria-label="安全設定">
+        <h2>安全設定</h2>
+        <p class="small dim" style="margin-top:0">記錄喺本機以 app 密碼加密儲存，每次開 app 要入密碼；去背景超過 5 分鐘返嚟亦要重新入密碼。唔記得密碼就救唔返本機記錄（只可以清除重來，或者匯入之前嘅備份），請記好密碼並定期匯出加密備份。</p>
+        <div class="fileline">
+          <button class="btn" data-action="change-password">更改密碼／密碼提示</button>
+          <button class="btn" data-action="lock-now">立即鎖定</button>
+        </div>
+      </section>
+
       <footer class="page-foot">
         <p>「ELI 記錄」係幫大家記錄同跟進 ELI 交易嘅小工具。保障客人私隱：所有資料只儲存喺你自己嘅電話／電腦，唔會上傳去任何伺服器。轉電話或換裝置之前，記得先匯出備份，再喺新裝置匯入。</p>
         <span>by Norris</span>
-        <a class="foot-feedback" href="mailto:norrisshum@gmail.com?subject=ELI%20%E8%A8%98%E9%8C%84%E6%84%8F%E8%A6%8B%EF%BC%8FBug">意見／Bug 收集箱</a>
+        <button type="button" class="foot-feedback" data-action="feedback" style="background:none;border:none;font:inherit;cursor:pointer">意見／Bug 收集箱</button>
       </footer>
     </main>
 
@@ -510,37 +623,118 @@ var storageOK = (function () {
   } catch (e) { return false; }
 })();
 var memStore = null;
-function loadTrades() {
+var VAULT_META_KEY = "eli-fenxiang-vault-meta-v1";
+var PBKDF2_ITERATIONS = 600000;
+var LOCK_AFTER_HIDDEN_MS = 5 * 60 * 1000;
+var vault = {
+  unlocked: false, mode: "setup", key: null, salt: null,
+  iterations: PBKDF2_ITERATIONS, hint: "", legacyCount: 0,
+  hiddenAt: 0, writeQueue: Promise.resolve(), pendingEnvelope: null
+};
+/* ---- WebCrypto helpers（AES-GCM＋PBKDF2，隨機 salt/IV）---- */
+function bytesToB64(bytes) {
+  var bin = "";
+  for (var i = 0; i < bytes.length; i += 8192)
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+  return btoa(bin);
+}
+function b64ToBytes(b64) {
+  var bin = atob(String(b64 || ""));
+  var out = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function cryptoSubtle() {
+  if (!window.crypto || !crypto.subtle)
+    throw new Error("呢個瀏覽器唔支援 WebCrypto 加密，請用最新 Safari／Chrome 以完整頁面開啟。");
+  return crypto.subtle;
+}
+function deriveKey(password, saltBytes, iterations) {
+  var subtle = cryptoSubtle();
+  return subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"])
+    .then(function (base) {
+      return subtle.deriveKey(
+        { name: "PBKDF2", salt: saltBytes, iterations: iterations, hash: "SHA-256" },
+        base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+    });
+}
+function encryptWithKey(key, plaintext) {
+  var iv = crypto.getRandomValues(new Uint8Array(12));
+  return cryptoSubtle().encrypt({ name: "AES-GCM", iv: iv }, key, new TextEncoder().encode(plaintext))
+    .then(function (buf) {
+      return { iv: bytesToB64(iv), data: bytesToB64(new Uint8Array(buf)) };
+    });
+}
+function decryptWithKey(key, ivB64, dataB64) {
+  return cryptoSubtle().decrypt(
+    { name: "AES-GCM", iv: b64ToBytes(ivB64) }, key, b64ToBytes(dataB64))
+    .then(function (buf) { return new TextDecoder().decode(buf); });
+}
+function encryptTextWithPassword(text, password, kind) {
+  var salt = crypto.getRandomValues(new Uint8Array(16));
+  return deriveKey(password, salt, PBKDF2_ITERATIONS).then(function (key) {
+    return encryptWithKey(key, text).then(function (enc) {
+      return {
+        app: "ELI 記錄", format: "eli-encrypted-backup-v1", encrypted: true,
+        kind: kind, exportedAt: new Date().toISOString(),
+        kdf: "PBKDF2", hash: "SHA-256", iterations: PBKDF2_ITERATIONS,
+        salt: bytesToB64(salt), iv: enc.iv, data: enc.data
+      };
+    });
+  });
+}
+function isEncryptedEnvelope(obj) {
+  return !!(obj && typeof obj === "object" && obj.encrypted === true &&
+    obj.salt && obj.iv && obj.data &&
+    (obj.format === "eli-encrypted-backup-v1" || obj.format === "eli-encrypted-vault-v1"));
+}
+function decryptEnvelopeToText(env, password) {
+  return deriveKey(password, b64ToBytes(env.salt), Number(env.iterations) || PBKDF2_ITERATIONS)
+    .then(function (key) { return decryptWithKey(key, env.iv, env.data); });
+}
+function readRawStorage() {
+  return storageOK ? localStorage.getItem(LS_KEY) : memStore;
+}
+function writeRawStorage(raw) {
+  if (storageOK) localStorage.setItem(LS_KEY, raw);
+  else memStore = raw;
+}
+function readHint() {
   try {
-    var raw = storageOK ? localStorage.getItem(LS_KEY) : memStore;
-    trades = raw ? JSON.parse(raw) : [];
-    if (!Array.isArray(trades)) trades = [];
-    /* 舊版匯入可能存咗期初價 0 同誤標嘅曾到 KO：開 app 先清理，
-       0 當缺失（待自動補回 Trade Date 收市價），誤標清除後由
-       自動更新掃描歷史重新判定。 */
-    if (sanitizeAllTradePrices() && storageOK) {
-      try { localStorage.setItem(LS_KEY, JSON.stringify(trades)); } catch (e) { /* in-memory copy already cleaned */ }
-    }
-  } catch (e) { trades = []; }
+    if (!storageOK) return vault.hint || "";
+    var meta = JSON.parse(localStorage.getItem(VAULT_META_KEY) || "null");
+    return meta && typeof meta.hint === "string" ? meta.hint : "";
+  } catch (e) { return ""; }
 }
-function persist() {
-  var raw = JSON.stringify(trades);
-  if (!storageOK) {
-    memStore = raw;
-    toast("呢個瀏覽器環境用唔到裝置儲存，記錄只會暫存到你閂頁為止，請即刻匯出 JSON 備份。", true);
-    return;
-  }
-  try { localStorage.setItem(LS_KEY, raw); }
-  catch (e) { toast("儲存失敗（" + errText(e) + "），請即刻匯出 JSON 備份。", true); }
+function writeHint(hint) {
+  vault.hint = hint || "";
+  try {
+    if (storageOK) localStorage.setItem(VAULT_META_KEY, JSON.stringify({ hint: vault.hint }));
+  } catch (e) { /* hint only */ }
 }
-/* 剔「已跟進」呢類細改動用靜默儲存，唔好每次都彈儲存提示；
-   真係寫唔入裝置先出聲。用唔到裝置儲存嗰陣頁頂已有警告。 */
-function persistQuiet() {
-  var raw = JSON.stringify(trades);
-  if (!storageOK) { memStore = raw; return; }
-  try { localStorage.setItem(LS_KEY, raw); }
-  catch (e) { toast("儲存失敗（" + errText(e) + "），請即刻匯出 JSON 備份。", true); }
+function persistInternal(quiet) {
+  if (!vault.unlocked || !vault.key) return Promise.resolve(false);
+  var snapshot = JSON.stringify(trades);
+  var key = vault.key, salt = vault.salt, iterations = vault.iterations;
+  vault.writeQueue = vault.writeQueue.then(function () {
+    return encryptWithKey(key, snapshot).then(function (enc) {
+      writeRawStorage(JSON.stringify({
+        app: "ELI 記錄", format: "eli-encrypted-vault-v1", encrypted: true, version: 2,
+        kdf: "PBKDF2", hash: "SHA-256", iterations: iterations,
+        salt: bytesToB64(salt), iv: enc.iv, data: enc.data
+      }));
+      if (!storageOK && !quiet)
+        toast("呢個瀏覽器環境用唔到裝置儲存，記錄只會暫存到你閂頁為止，請即刻匯出加密 JSON 備份。", true);
+      return true;
+    });
+  }).catch(function (e) {
+    toast("加密儲存失敗（" + errText(e) + "），請即刻匯出 JSON 備份。", true);
+    return false;
+  });
+  return vault.writeQueue;
 }
+function persist() { return persistInternal(false); }
+function persistQuiet() { return persistInternal(true); }
 function uid() {
   return "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }
@@ -1415,15 +1609,26 @@ function pbeTotalDueOf(t, today) {
 /* ================= alerts ================= */
 var ALERT_TYPE_LABELS = {
   earlyCall: "EARLY CALL", expiring: "30 日內到期", overdue: "OVERDUE",
-  executed: "EXECUTED", nearCall: "NEAR CALL", near: "NEAR BARRIER",
+  executed: "EXECUTED", settledDelivered: "已結算・已接貨",
+  nearCall: "NEAR CALL", near: "NEAR BARRIER",
   ki: "KI BREACHED", issuePending: "ISSUE 待更新"
 };
-var ALERT_ORDER = ["earlyCall", "expiring", "overdue", "executed", "nearCall", "near", "ki", "issuePending"];
+var ALERT_ORDER = ["earlyCall", "expiring", "overdue", "executed", "settledDelivered", "nearCall", "near", "ki", "issuePending"];
 function buildAlerts(list, today) {
   var alerts = [];
   list.forEach(function (t) {
     var life = lifecycleOf(t, today);
-    if (life.stage === "settled") return;
+    if (life.stage === "settled") {
+      /* 已結算・已接貨都要跟進（例如確認股數／odd lot 現金入帳）：
+         獨立類別，之前剔咗其他提醒（EXECUTED／OVERDUE 等）唔影響
+         呢類照樣顯示；剔「已跟進」先消失，卡上格仔同步。 */
+      var delivered = deliveredEntryOf(t, today);
+      if (delivered) alerts.push({
+        id: t.id, type: "settledDelivered", label: "已結算・已接貨", cls: "b-red",
+        message: life.reason + " — 請跟進接貨股數同 odd lot 現金入帳"
+      });
+      return;
+    }
     var pendingIssue = t.basket.filter(function (u) { return posPrice(u.initialPrice) == null; });
     if (pendingIssue.length > 0) alerts.push({
       id: t.id, type: "issuePending", label: "ISSUE 待更新", cls: "b-gold",
@@ -1571,7 +1776,9 @@ function renderTiles(alerts) {
   document.getElementById("tiles").innerHTML = ALERT_ORDER.map(function (k) {
     var hot = counts[k] > 0 ? " hot" : "";
     var sel = ui.alertFilter === k ? " sel" : "";
-    return '<button class="tile' + hot + sel + '" data-action="tile" data-type="' + k + '">' +
+    return '<button class="tile' + hot + sel + '" data-action="tile" data-type="' + k +
+      '" aria-pressed="' + (ui.alertFilter === k ? "true" : "false") + '">' +
+      (ui.alertFilter === k ? '<span class="tile-check" aria-hidden="true">✓</span>' : "") +
       "<b class='num'>" + counts[k] + "</b><span>" + ALERT_TYPE_LABELS[k] + "</span></button>";
   }).join("");
   var banner = document.getElementById("alertBanner");
@@ -2676,17 +2883,73 @@ function buildBackupJson() {
     })
   };
 }
-function exportJson() {
-  download("ELI-記錄備份-" + todayISO() + ".json", JSON.stringify(buildBackupJson(), null, 2), "application/json");
-  toast("JSON 備份已匯出，記得存入你自己嘅 Google Drive。如果冇下載到檔案，改用「複製 JSON 備份文字」。");
+var exportMode = null; /* "json" | "json-copy" | "csv" */
+function askExportPassword(mode) {
+  exportMode = mode;
+  var title = mode === "csv" ? "匯出 CSV" : "匯出 JSON 備份";
+  openModal("<h3>" + title + "</h3>" +
+    '<p class="small dim">填備份密碼就會匯出加密檔（可以同 app 密碼唔同），匯入嗰陣要入返密碼；' +
+    "留空就匯出明文" + (mode === "csv" ? " CSV，可以直接用 Excel 開" : "") +
+    "。唔記得備份密碼就開唔返加密備份，請記好。</p>" +
+    '<label class="f"><span>備份密碼（可選，至少 6 位）</span>' +
+    '<input type="password" id="export-pw" autocomplete="new-password" /></label>' +
+    '<label class="f" style="margin-top:10px"><span>再入一次備份密碼確認</span>' +
+    '<input type="password" id="export-pw2" autocomplete="new-password" /></label>' +
+    '<p class="lock-err" id="export-err" role="alert"></p>' +
+    '<div class="fileline"><button class="btn goldbtn" data-action="confirm-export">匯出</button>' +
+    '<button class="btn" data-action="close-modal">取消</button></div>');
+  var el = document.getElementById("export-pw");
+  if (el) el.focus();
+}
+function exportJson() { askExportPassword("json"); }
+function doExportWithPassword() {
+  var pw = document.getElementById("export-pw").value;
+  var pw2 = document.getElementById("export-pw2").value;
+  var err = document.getElementById("export-err");
+  if (pw && pw.length < 6) { err.textContent = "備份密碼至少要 6 位。"; return; }
+  if (pw !== pw2) { err.textContent = "兩次輸入嘅備份密碼唔一致，請再入過。"; return; }
+  var mode = exportMode;
+  closeModal();
+  if (mode === "csv") {
+    var csvText = buildCsvText();
+    if (!pw) {
+      download("ELI-data-" + todayISO() + ".csv", csvText, "text/csv");
+      toast("明文 CSV 已匯出（Excel「ELI data」格式，一個產品一行）。");
+    } else {
+      encryptTextWithPassword(csvText, pw, "csv").then(function (env) {
+        download("ELI-data-加密-" + todayISO() + ".json", JSON.stringify(env, null, 2), "application/json");
+        toast("加密 CSV 已匯出；匯入嗰陣揀呢個檔，再入備份密碼解密。");
+      }).catch(function (e) { toast("加密失敗（" + errText(e) + "）。", true); });
+    }
+    return;
+  }
+  var jsonText = JSON.stringify(buildBackupJson(), null, 2);
+  if (!pw) {
+    if (mode === "json-copy") showBackupText(jsonText, false);
+    else {
+      download("ELI-記錄備份-" + todayISO() + ".json", jsonText, "application/json");
+      toast("明文 JSON 備份已匯出，記得存入你自己嘅 Google Drive。如果冇下載到檔案，改用「複製 JSON 備份文字」。");
+    }
+    return;
+  }
+  encryptTextWithPassword(jsonText, pw, "json").then(function (env) {
+    var encText = JSON.stringify(env, null, 2);
+    if (mode === "json-copy") showBackupText(encText, true);
+    else {
+      download("ELI-記錄加密備份-" + todayISO() + ".json", encText, "application/json");
+      toast("加密 JSON 備份已匯出；匯入嗰陣要入返備份密碼。");
+    }
+  }).catch(function (e) { toast("加密失敗（" + errText(e) + "）。", true); });
 }
 /* 下載喺有啲嵌入框會俾瀏覽器封鎖，俾多條路：成份備份出文字，複製走就得。 */
-function showBackupText() {
-  openModal("<h3>JSON 備份文字</h3>" +
+function showBackupText(text, encrypted) {
+  if (text == null) { askExportPassword("json-copy"); return; }
+  openModal("<h3>" + (encrypted ? "加密 JSON 備份文字" : "JSON 備份文字") + "</h3>" +
     '<p class="small dim">複製成段文字，貼去任何文件存成 .json 檔就係一份完整備份；' +
-    "匯入嗰陣貼返入備份區「貼上 JSON 備份文字」嗰格就得。</p>" +
+    "匯入嗰陣貼返入備份區「貼上 JSON 備份文字」嗰格就得" +
+    (encrypted ? "，到時要入返備份密碼" : "") + "。</p>" +
     '<textarea id="copyBox" rows="10" readonly style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface)">' +
-    esc(JSON.stringify(buildBackupJson(), null, 2)) + "</textarea>" +
+    esc(text) + "</textarea>" +
     '<div class="fileline"><button class="btn primary" data-action="copy-backup-text">複製全部</button>' +
     '<button class="btn" data-action="close-modal">關閉</button></div>');
 }
@@ -2722,7 +2985,7 @@ function csvCell(v) {
 }
 function ratioNum(v) { return v == null ? "" : String(Math.round(v * 1e6) / 1e6); }
 function sheetCode(u) { return u.market === "HK" ? u.code.replace(/^0+(?=\d)/, "") : u.code; }
-function exportCsv() {
+function buildCsvText() {
   var today = todayISO();
   var slots = Math.max(4, Math.max.apply(null, trades.map(function (t) { return t.basket.length; }).concat([0])));
   var lines = [csvHeaders(slots).map(csvCell).join(",")];
@@ -2753,9 +3016,9 @@ function exportCsv() {
       (t.status === "ko" || koEvaluation(t, today).triggered) ? "Y" : "N");
     lines.push(cells.map(csvCell).join(","));
   });
-  download("ELI-data-" + todayISO() + ".csv", "﻿" + lines.join("\r\n"), "text/csv");
-  toast("CSV 已匯出（Excel「ELI data」格式，一個產品一行）。");
+  return "﻿" + lines.join("\r\n");
 }
+function exportCsv() { askExportPassword("csv"); }
 function parseCsv(text) {
   var rows = [], row = [], cur = "", inQ = false;
   text = text.replace(/^﻿/, "");
@@ -2813,7 +3076,43 @@ function normalizeCsvDate(v) {
   return y + "-" + p2(mo) + "-" + p2(d);
 }
 var csvPending = null;
+function askImportPassword(env, next) {
+  window._pendingEncrypted = { env: env, next: next };
+  openModal("<h3>呢份係加密備份</h3>" +
+    '<p class="small dim">請入匯出嗰陣設定嘅備份密碼解密（唔一定同 app 密碼一樣）。</p>' +
+    '<label class="f"><span>備份密碼</span>' +
+    '<input type="password" id="import-pw" autocomplete="current-password" /></label>' +
+    '<p class="lock-err" id="import-err" role="alert"></p>' +
+    '<div class="fileline"><button class="btn primary" data-action="confirm-import-password">解密匯入</button>' +
+    '<button class="btn" data-action="close-modal">取消</button></div>');
+  var el = document.getElementById("import-pw");
+  if (el) el.focus();
+}
+function confirmImportPassword() {
+  var pending = window._pendingEncrypted;
+  if (!pending) { closeModal(); return; }
+  var pw = document.getElementById("import-pw").value;
+  var err = document.getElementById("import-err");
+  if (!pw) { err.textContent = "請入備份密碼。"; return; }
+  decryptEnvelopeToText(pending.env, pw).then(function (text) {
+    window._pendingEncrypted = null;
+    closeModal();
+    pending.next(text);
+  }).catch(function () {
+    err.textContent = "備份密碼唔啱，或者檔案已損壞，解密唔到。請再試一次。";
+  });
+}
 function previewCsv(text) {
+  var trimmed = String(text == null ? "" : text).replace(/^﻿/, "").trim();
+  if (trimmed.charAt(0) === "{") {
+    try {
+      var env = JSON.parse(trimmed);
+      if (isEncryptedEnvelope(env)) {
+        askImportPassword(env, function (plain) { previewCsv(plain); });
+        return;
+      }
+    } catch (e) { /* not JSON: fall through to CSV parsing */ }
+  }
   var rows = parseCsv(text);
   var headerIdx = -1, headers = null;
   for (var r = 0; r < Math.min(5, rows.length); r++) {
@@ -3108,6 +3407,13 @@ function importJsonText(text) {
   text = String(text == null ? "" : text).replace(/^﻿/, "").trim();
   if (!text) { toast("冇讀到任何文字內容，匯入取消。", true); return; }
   try { data = JSON.parse(text); } catch (e) { toast("JSON 格式唔啱（" + errText(e) + "），匯入取消。", true); return; }
+  if (isEncryptedEnvelope(data)) {
+    askImportPassword(data, function (plain) {
+      if (data.kind === "csv") previewCsv(plain);
+      else importJsonText(plain);
+    });
+    return;
+  }
   var list = Array.isArray(data) ? data : data.trades;
   if (!Array.isArray(list)) { toast("備份檔入面搵唔到 trades，匯入取消。", true); return; }
   var imported = list.map(normalizeImported).filter(function (t) { return t.basket.length > 0; });
@@ -3174,19 +3480,39 @@ function readFile(input, cb) {
    唔肯定嘅欄位列明俾用戶手填確認，唔會當 FCN 硬填；抽唔到
    嘅欄位留空並列明，唔會估。 */
 var PDFJS_CDN = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+/* SRI 指紋（cdnjs 官方 sha512）：程式庫俾人改過就拒絕執行。
+   主程式用 script integrity；worker 唔支援 integrity 屬性，
+   改用 fetch integrity 驗證後以 blob URL 載入，同樣驗唔過唔執行。 */
+var PDFJS_SRI = "sha512-q+4liFwdPC/bNdhUpZx6aXDx/h77yEQtn4I1slHydcbZK34nLaR3cAeYSJshoxIOq3mjEf7xJE8YWIUHMn+oCQ==";
+var PDFJS_WORKER_SRI = "sha512-BbrZ76UNZq5BhH7LL7pn9A4TKQpQeNCHOo65/akfelcIBbcVvYWOFQKPXIrykE3qZxYjmDX573oa4Ywsc7rpTw==";
 var pdfJsPromise = null;
 function loadPdfJs() {
-  if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions.workerSrc)
+    return Promise.resolve(window.pdfjsLib);
   if (pdfJsPromise) return pdfJsPromise;
   pdfJsPromise = new Promise(function (resolve, reject) {
+    function fail(msg) { pdfJsPromise = null; reject(new Error(msg)); }
     var sc = document.createElement("script");
     sc.src = PDFJS_CDN + "pdf.min.js";
+    sc.integrity = PDFJS_SRI;
+    sc.crossOrigin = "anonymous";
     sc.onload = function () {
-      if (!window.pdfjsLib) { reject(new Error("pdf.js 載入失敗")); return; }
-      window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_CDN + "pdf.worker.min.js";
-      resolve(window.pdfjsLib);
+      if (!window.pdfjsLib) { fail("pdf.js 載入失敗"); return; }
+      fetch(PDFJS_CDN + "pdf.worker.min.js", {
+        integrity: PDFJS_WORKER_SRI, mode: "cors", credentials: "omit"
+      }).then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.blob();
+      }).then(function (blob) {
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(blob);
+        resolve(window.pdfjsLib);
+      }).catch(function (e) {
+        fail("pdf.js worker 載入或指紋驗證失敗，已拒絕執行（" + errText(e) + "）。請檢查網絡後再試。");
+      });
     };
-    sc.onerror = function () { pdfJsPromise = null; reject(new Error("pdf.js 載入失敗（網絡問題）")); };
+    sc.onerror = function () {
+      fail("pdf.js 載入或指紋驗證失敗，已拒絕執行。請檢查網絡後再試。");
+    };
     document.head.appendChild(sc);
   });
   return pdfJsPromise;
@@ -3781,7 +4107,7 @@ function handleTermsheetFile(file) {
     openForm(termsheetDraft(p));
     toast("已填入 termsheet 條款，請檢查同補客戶／RM／金額／Fee 先儲存。");
   }).catch(function (e) {
-    toast("解析唔到呢份 PDF（" + errText(e) + "），請手動新增記錄。", true);
+    toast("解析唔到呢份 PDF（" + errText(e) + "）。如屬程式庫驗證失敗，請檢查網絡後再試；亦可手動新增記錄。", true);
   });
 }
 
@@ -4221,7 +4547,7 @@ function historyCompleteFor(t, u, today) {
 }
 function updateAllPrices(opts) {
   opts = opts || {};
-  if (autoPrice.running) return Promise.resolve();
+  if (!vault.unlocked || autoPrice.running) return Promise.resolve();
   var today = todayISO();
   var cleanedAll = sanitizeAllTradePrices();
   var jobs = {}; /* market|code -> {code, market, needFrom, targets:[{t,u,needFrom,freezeLatest}]} */
@@ -4300,7 +4626,7 @@ function updateAllPrices(opts) {
   });
 }
 function maybeAutoPrice() {
-  if (!autoPrice.enabled || autoPrice.running) return;
+  if (!vault.unlocked || !autoPrice.enabled || autoPrice.running) return;
   if (document.getElementById("formOverlay").classList.contains("on")) return;
   updateAllPrices({});
 }
@@ -4330,10 +4656,301 @@ function toggleFollowed(box, isCard) {
   setTimeout(render, reduced ? 0 : 550);
 }
 
+
+/* ================= password lock ================= */
+var HINT_WARN = "留意提示會俾拎住部機嘅人睇到，寫啲得自己明、估唔到密碼嘅提示就好，唔好寫答案出嚟。";
+function lockError(msg) {
+  var el = document.getElementById("lock-err");
+  if (el) el.textContent = msg || "";
+}
+function showLock() {
+  document.body.classList.add("locked");
+  var card = document.getElementById("lockCard");
+  var storageNote = storageOK ? "" :
+    '<p class="small down">注意：呢個瀏覽器環境用唔到裝置儲存，記錄只會暫存到閂頁為止，請匯出加密備份保存。</p>';
+  if (vault.mode === "setup") {
+    card.innerHTML = "<h1>ELI 記錄</h1>" +
+      "<h2>設定 app 密碼</h2>" +
+      (vault.legacyCount > 0
+        ? "<p>偵測到現有 <b>" + vault.legacyCount + "</b> 筆記錄。設定密碼之後，記錄會自動加密儲存喺本機，唔會遺失；之後每次開 app 都要入密碼。</p>"
+        : "<p>第一次使用，請設定 app 密碼。記錄會加密儲存喺本機，之後每次開 app 都要入密碼。</p>") +
+      storageNote +
+      '<label class="f"><span>密碼（至少 6 位，建議用較長密碼而唔好只用生日等易估數字）</span>' +
+      '<input type="password" id="lock-pw" autocomplete="new-password" /></label>' +
+      '<label class="f"><span>再入一次確認</span>' +
+      '<input type="password" id="lock-pw2" autocomplete="new-password" /></label>' +
+      '<label class="f"><span>密碼提示（可選）</span>' +
+      '<input type="text" id="lock-hint" maxlength="100" autocomplete="off" placeholder="例如：一句得自己明嘅提示" /></label>' +
+      '<p class="hint-warn small">' + HINT_WARN + "</p>" +
+      '<p class="small dim">唔記得密碼就救唔返本機記錄（冇得重設，只可以清除全部資料重來，或者匯入之前嘅備份）。請記好密碼，並定期匯出加密備份。</p>' +
+      '<p class="lock-err" id="lock-err" role="alert"></p>' +
+      '<div class="lock-actions"><button class="btn primary" data-action="lock-setup">設定密碼並進入</button></div>';
+  } else if (vault.mode === "corrupt") {
+    card.innerHTML = "<h1>ELI 記錄</h1><h2>本機資料損壞</h2>" +
+      "<p>讀唔到本機儲存嘅資料，可能已損壞。你可以清除全部本機資料重來，再匯入之前嘅備份。</p>" +
+      '<p class="lock-err" id="lock-err" role="alert"></p>' +
+      '<div class="forgot-box on" id="forgotBox">' + clearAllHtml() + "</div>";
+  } else {
+    card.innerHTML = "<h1>ELI 記錄</h1>" +
+      "<h2>請入密碼</h2>" +
+      "<p class=\"small dim\">記錄已加密儲存喺本機，入啱密碼先開到。</p>" +
+      storageNote +
+      '<label class="f"><span>密碼</span>' +
+      '<input type="password" id="lock-pw" autocomplete="current-password" /></label>' +
+      '<p class="lock-err" id="lock-err" role="alert"></p>' +
+      '<div class="lock-actions">' +
+      '<button class="btn primary" data-action="lock-unlock">解鎖進入</button>' +
+      '<button class="btn" data-action="lock-forgot">唔記得密碼</button></div>' +
+      '<div class="forgot-box" id="forgotBox"></div>';
+  }
+  card.insertAdjacentHTML("beforeend",
+    '<div class="lock-actions"><button class="btn" data-action="theme-open">主題配色</button></div>');
+  var first = document.getElementById("lock-pw");
+  if (first) setTimeout(function () { try { first.focus(); } catch (e) {} }, 60);
+}
+function clearAllHtml() {
+  return "<p><b>清除全部資料重來？</b><br>" +
+    '<span class="down">警告：本機所有記錄會即刻刪除，救唔返。</span>' +
+    "清除之後要重新設定密碼；如果你有之前匯出嘅備份，可以再匯入返。</p>" +
+    '<div class="lock-actions">' +
+    '<button class="btn danger" data-action="lock-clear-confirm">確認清除全部資料</button>' +
+    '<button class="btn" data-action="lock-clear-cancel">取消</button></div>';
+}
+function enterApp() {
+  vault.unlocked = true;
+  document.body.classList.remove("locked");
+  if (!storageOK) {
+    var sw = document.getElementById("storageWarn");
+    if (sw) sw.style.display = "block";
+  }
+  loadAutoPricePref();
+  render();
+  if (!autoPrice.enabled)
+    setPriceStatus("自動更新已關；需要嗰陣撳「即時更新收市價」，或者喺每筆記錄用人手更新。");
+  setTimeout(maybeAutoPrice, 350);
+}
+function setupPassword() {
+  var pw = document.getElementById("lock-pw").value;
+  var pw2 = document.getElementById("lock-pw2").value;
+  var hint = document.getElementById("lock-hint").value.trim();
+  if (pw.length < 6) { lockError("密碼至少要 6 位。"); return; }
+  if (pw !== pw2) { lockError("兩次輸入嘅密碼唔一致，請再入過。"); return; }
+  lockError("加密緊記錄，請稍候…");
+  var salt = crypto.getRandomValues(new Uint8Array(16));
+  deriveKey(pw, salt, PBKDF2_ITERATIONS).then(function (key) {
+    vault.key = key; vault.salt = salt; vault.iterations = PBKDF2_ITERATIONS;
+    vault.unlocked = true; /* 俾 persist 寫入；驗證成功先真正入界面 */
+    return persistInternal(true);
+  }).then(function (ok) {
+    if (!ok) throw new Error("寫入加密記錄失敗");
+    /* 讀返出嚟解密驗證，確認遷移完整先入界面 */
+    var env = JSON.parse(readRawStorage());
+    return decryptEnvelopeToText(env, pw).then(function (plain) {
+      var list = JSON.parse(plain);
+      if (!Array.isArray(list) || list.length !== trades.length)
+        throw new Error("遷移驗證失敗，記錄數目唔一致");
+    });
+  }).then(function () {
+    writeHint(hint);
+    vault.legacyCount = 0;
+    vault.mode = "unlock";
+    enterApp();
+    toast("密碼已設定，記錄已加密儲存喺本機。");
+  }).catch(function (e) {
+    vault.unlocked = false; vault.key = null; vault.salt = null;
+    lockError("設定失敗（" + errText(e) + "）。現有記錄未被刪除，請再試一次。");
+  });
+}
+function unlockApp() {
+  var pw = document.getElementById("lock-pw").value;
+  if (!pw) { lockError("請入密碼。"); return; }
+  var env = vault.pendingEnvelope;
+  if (!env) { lockError("搵唔到加密記錄，請重新載入頁面。"); return; }
+  lockError("解密緊，請稍候…");
+  deriveKey(pw, b64ToBytes(env.salt), Number(env.iterations) || PBKDF2_ITERATIONS)
+    .then(function (key) {
+      return decryptWithKey(key, env.iv, env.data).then(function (plain) {
+        var list = JSON.parse(plain);
+        if (!Array.isArray(list)) throw new Error("記錄格式唔啱");
+        trades = list;
+        vault.key = key;
+        vault.salt = b64ToBytes(env.salt);
+        vault.iterations = Number(env.iterations) || PBKDF2_ITERATIONS;
+        vault.pendingEnvelope = null;
+        if (sanitizeAllTradePrices()) { vault.unlocked = true; persistQuiet(); }
+        enterApp();
+      });
+    }).catch(function () {
+      lockError("密碼唔啱，開唔到記錄。請再試一次；唔記得密碼可撳下面「唔記得密碼」睇提示。");
+      var el = document.getElementById("lock-pw");
+      if (el) { el.value = ""; el.focus(); }
+    });
+}
+function lockApp() {
+  if (!vault.unlocked) return;
+  vault.writeQueue.then(function () {
+    trades = [];
+    vault.key = null; vault.salt = null; vault.unlocked = false;
+    vault.mode = "unlock"; vault.hiddenAt = 0;
+    try { closeModal(); } catch (e) {}
+    try { closeForm(); } catch (e) {}
+    var raw = null;
+    try { raw = readRawStorage(); } catch (e) {}
+    try { vault.pendingEnvelope = raw ? JSON.parse(raw) : null; } catch (e) { vault.pendingEnvelope = null; }
+    if (!isEncryptedEnvelope(vault.pendingEnvelope)) {
+      vault.mode = "setup"; vault.legacyCount = 0;
+    }
+    showLock();
+  });
+}
+function clearAllData() {
+  try { if (storageOK) { localStorage.removeItem(LS_KEY); localStorage.removeItem(VAULT_META_KEY); } } catch (e) {}
+  memStore = null;
+  trades = [];
+  vault.key = null; vault.salt = null; vault.unlocked = false;
+  vault.hint = ""; vault.legacyCount = 0; vault.pendingEnvelope = null;
+  vault.mode = "setup";
+  showLock();
+  toast("已清除全部本機資料，請重新設定密碼。");
+}
+function initVault() {
+  vault.hint = readHint();
+  var raw = null;
+  try { raw = readRawStorage(); } catch (e) { raw = null; }
+  if (!raw) {
+    trades = []; vault.mode = "setup"; vault.legacyCount = 0;
+    showLock(); return;
+  }
+  var parsed;
+  try { parsed = JSON.parse(raw); } catch (e) {
+    trades = []; vault.mode = "corrupt"; showLock(); return;
+  }
+  if (Array.isArray(parsed)) {
+    /* 舊版明文記錄：載入待遷移，設定密碼嗰陣加密，唔遺失 */
+    trades = parsed;
+    sanitizeAllTradePrices();
+    vault.mode = "setup";
+    vault.legacyCount = trades.length;
+    showLock(); return;
+  }
+  if (isEncryptedEnvelope(parsed)) {
+    trades = [];
+    vault.mode = "unlock";
+    vault.pendingEnvelope = parsed;
+    showLock(); return;
+  }
+  trades = []; vault.mode = "corrupt"; showLock();
+}
+function openChangePassword() {
+  openModal("<h3>更改密碼／密碼提示</h3>" +
+    '<label class="f"><span>現有密碼</span>' +
+    '<input type="password" id="cp-old" autocomplete="current-password" /></label>' +
+    '<label class="f" style="margin-top:10px"><span>新密碼（至少 6 位）</span>' +
+    '<input type="password" id="cp-new" autocomplete="new-password" /></label>' +
+    '<label class="f" style="margin-top:10px"><span>再入一次新密碼確認</span>' +
+    '<input type="password" id="cp-new2" autocomplete="new-password" /></label>' +
+    '<label class="f" style="margin-top:10px"><span>密碼提示（可選）</span>' +
+    '<input type="text" id="cp-hint" maxlength="100" autocomplete="off" value="' + esc(vault.hint) + '" /></label>' +
+    '<p class="hint-warn small">' + HINT_WARN + "</p>" +
+    '<p class="lock-err" id="cp-err" role="alert"></p>' +
+    '<div class="fileline"><button class="btn primary" data-action="confirm-change-password">確認更改</button>' +
+    '<button class="btn" data-action="close-modal">取消</button></div>');
+}
+function confirmChangePassword() {
+  var oldPw = document.getElementById("cp-old").value;
+  var newPw = document.getElementById("cp-new").value;
+  var newPw2 = document.getElementById("cp-new2").value;
+  var hint = document.getElementById("cp-hint").value.trim();
+  var err = document.getElementById("cp-err");
+  if (newPw.length < 6) { err.textContent = "新密碼至少要 6 位。"; return; }
+  if (newPw !== newPw2) { err.textContent = "兩次輸入嘅新密碼唔一致，請再入過。"; return; }
+  err.textContent = "驗證緊現有密碼，請稍候…";
+  vault.writeQueue.then(function () {
+    var env = JSON.parse(readRawStorage());
+    if (!isEncryptedEnvelope(env)) throw new Error("搵唔到加密記錄");
+    return decryptEnvelopeToText(env, oldPw);
+  }).then(function () {
+    var salt = crypto.getRandomValues(new Uint8Array(16));
+    return deriveKey(newPw, salt, PBKDF2_ITERATIONS).then(function (key) {
+      vault.key = key; vault.salt = salt; vault.iterations = PBKDF2_ITERATIONS;
+      return persistInternal(true);
+    });
+  }).then(function (ok) {
+    if (!ok) throw new Error("寫入失敗");
+    writeHint(hint);
+    closeModal();
+    toast("密碼（同提示）已更改，下次開 app 請用新密碼。");
+  }).catch(function () {
+    err.textContent = "現有密碼唔啱，或者更改失敗，密碼未有變更。請再試一次。";
+  });
+}
+function openFeedback() {
+  /* 電郵拆開編碼，原始碼唔出現完整地址；㩒掣嗰下先拼返 */
+  var codes = [110,111,114,114,105,115,115,104,117,109,64,103,109,97,105,108,46,99,111,109];
+  var addr = codes.map(function (c) { return String.fromCharCode(c); }).join("");
+  var a = document.createElement("a");
+  a.href = "mailto:" + addr + "?subject=" + encodeURIComponent("ELI 記錄意見／Bug");
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+
+/* ================= themes ================= */
+var THEME_KEY = "eli-fenxiang-theme-v1";
+var THEMES = [
+  { id: "system", label: "跟系統", desc: "跟電話／電腦深淺色", sw: ["#f4f6f9", "#0b1522", "#d9b45c"] },
+  { id: "navy", label: "深藍金", desc: "深藍底金色點綴", sw: ["#0b1522", "#152238", "#d9b45c"] },
+  { id: "grey", label: "深灰", desc: "中性深灰", sw: ["#17181a", "#222428", "#c9a86a"] },
+  { id: "black", label: "純黑", desc: "OLED 純黑底", sw: ["#000000", "#17171a", "#d9b45c"] },
+  { id: "light", label: "淺色", desc: "白底深藍字", sw: ["#f4f6f9", "#ffffff", "#b98a2f"] },
+  { id: "green", label: "深綠", desc: "深綠底金色點綴", sw: ["#0a1f18", "#122b21", "#d9b45c"] },
+  { id: "burgundy", label: "酒紅", desc: "酒紅底金色點綴", sw: ["#220d12", "#33141c", "#d9b45c"] }
+];
+function currentTheme() {
+  try {
+    var t = storageOK ? localStorage.getItem(THEME_KEY) : null;
+    return THEMES.some(function (x) { return x.id === t; }) ? t : "system";
+  } catch (e) { return "system"; }
+}
+function applyTheme(id, save) {
+  if (!THEMES.some(function (x) { return x.id === id; })) id = "system";
+  if (id === "system") document.documentElement.removeAttribute("data-theme");
+  else document.documentElement.setAttribute("data-theme", id);
+  if (save) {
+    try { if (storageOK) localStorage.setItem(THEME_KEY, id); } catch (e) { /* pref only */ }
+  }
+  var bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+  var meta = document.querySelector('meta[name="theme-color"]');
+  if (meta && bg) meta.setAttribute("content", bg);
+}
+function openThemePicker() {
+  var cur = currentTheme();
+  document.getElementById("themeSheet").innerHTML =
+    "<h3>主題配色</h3>" +
+    '<p class="small dim">選擇會存喺本機，重新開 app 保持。</p>' +
+    THEMES.map(function (t) {
+      return '<button class="theme-opt' + (t.id === cur ? " sel" : "") +
+        '" data-action="theme-pick" data-theme="' + t.id +
+        '" aria-pressed="' + (t.id === cur ? "true" : "false") + '">' +
+        '<span class="swatches">' + t.sw.map(function (c) {
+          return '<span class="sw" style="background:' + c + '"></span>';
+        }).join("") + "</span>" +
+        "<span>" + t.label + '<br><span class="small dim">' + t.desc + "</span></span>" +
+        (t.id === cur ? '<span class="tick">✓</span>' : "") + "</button>";
+    }).join("") +
+    '<div class="fileline" style="margin-top:14px"><button class="btn primary" data-action="theme-close">完成</button></div>';
+  document.getElementById("themePicker").classList.add("on");
+}
+function closeThemePicker() {
+  document.getElementById("themePicker").classList.remove("on");
+}
+
 /* ================= events ================= */
 document.addEventListener("click", function (e) {
   var el = e.target.closest("[data-action]");
   if (e.target.id === "modalWrap") { closeModal(); return; }
+  if (e.target.id === "themePicker") { closeThemePicker(); return; }
   if (!el) return;
   var a = el.getAttribute("data-action");
   if (a === "tile") {
@@ -4413,6 +5030,34 @@ document.addEventListener("click", function (e) {
     maybeAutoPrice();
   }
   else if (a === "preview-csv") readFile(document.getElementById("csvFile"), previewCsv);
+  else if (a === "confirm-export") doExportWithPassword();
+  else if (a === "confirm-import-password") confirmImportPassword();
+  else if (a === "feedback") openFeedback();
+  else if (a === "theme-open") openThemePicker();
+  else if (a === "theme-close") closeThemePicker();
+  else if (a === "theme-pick") { applyTheme(el.getAttribute("data-theme"), true); openThemePicker(); }
+  else if (a === "change-password") openChangePassword();
+  else if (a === "confirm-change-password") confirmChangePassword();
+  else if (a === "lock-now") lockApp();
+  else if (a === "lock-setup") setupPassword();
+  else if (a === "lock-unlock") unlockApp();
+  else if (a === "lock-forgot") {
+    var fb = document.getElementById("forgotBox");
+    if (fb) {
+      fb.innerHTML = (vault.hint
+        ? '<p>密碼提示：<span class="hint-text">' + esc(vault.hint) + "</span></p>"
+        : "<p>你未有設定密碼提示。</p>") +
+        "<p class=\"small dim\">提示幫唔到嘅話，密碼係冇得重設或救返嘅；只可以清除全部本機資料重來，再匯入之前嘅備份。</p>" +
+        clearAllHtml();
+      fb.classList.add("on");
+    }
+  }
+  else if (a === "lock-clear-confirm") clearAllData();
+  else if (a === "lock-clear-cancel") {
+    var fb2 = document.getElementById("forgotBox");
+    if (fb2) { fb2.classList.remove("on"); fb2.innerHTML = ""; }
+    if (vault.mode === "corrupt") showLock();
+  }
   else if (a === "confirm-csv") confirmCsv();
 });
 function openFormKeep(d) {
@@ -4421,6 +5066,15 @@ function openFormKeep(d) {
   editingId = keepId;
   document.getElementById("formTitle").textContent = keepId ? "編輯記錄" : "新增記錄";
 }
+document.addEventListener("keydown", function (e) {
+  if (e.key !== "Enter") return;
+  var id = e.target && e.target.id;
+  if (id === "lock-pw" || id === "lock-pw2" || id === "lock-hint") {
+    e.preventDefault();
+    if (vault.mode === "setup") setupPassword(); else unlockApp();
+  } else if (id === "import-pw") { e.preventDefault(); confirmImportPassword(); }
+  else if (id === "export-pw" || id === "export-pw2") { e.preventDefault(); doExportWithPassword(); }
+});
 document.addEventListener("input", function (e) {
   if (e.target.id === "search") { ui.q = e.target.value; renderList(todayISO()); return; }
   if (e.target.id === "fx-rate") {
@@ -4546,29 +5200,37 @@ if (isEmbeddedFrame() && !isStandaloneApp()) {
   var en = document.getElementById("embedNote");
   if (en) en.classList.add("on");
 }
-loadTrades();
-if (!storageOK) {
-  var sw = document.getElementById("storageWarn");
-  if (sw) sw.style.display = "block";
-}
-loadAutoPricePref();
-render();
-if (!autoPrice.enabled)
-  setPriceStatus("自動更新已關；需要嗰陣撳「即時更新收市價」，或者喺每筆記錄用人手更新。");
+applyTheme(currentTheme(), false);
+initVault();
 /* 開 app 自動更新；之後返到前景／長時間開住，每 30 分鐘再拉一次，
-   咁朝早開 app 就會攞到港股尋日同美股最新收市。 */
-setTimeout(maybeAutoPrice, 350);
+   咁朝早開 app 就會攞到港股尋日同美股最新收市。
+   去背景超過 5 分鐘返嚟要重新入密碼（記錄同金鑰由記憶體清除）。 */
 function autoPriceDue() {
-  return autoPrice.enabled && !autoPrice.running &&
+  return vault.unlocked && autoPrice.enabled && !autoPrice.running &&
     Date.now() - autoPrice.lastAttempt > 30 * 60 * 1000 &&
     !document.getElementById("formOverlay").classList.contains("on");
 }
 document.addEventListener("visibilitychange", function () {
-  if (!document.hidden && autoPriceDue()) updateAllPrices({});
+  if (document.hidden) {
+    if (vault.unlocked) vault.hiddenAt = Date.now();
+    return;
+  }
+  if (vault.unlocked && vault.hiddenAt &&
+      Date.now() - vault.hiddenAt >= LOCK_AFTER_HIDDEN_MS) {
+    lockApp();
+    return;
+  }
+  vault.hiddenAt = 0;
+  if (autoPriceDue()) updateAllPrices({});
 });
 setInterval(function () {
-  if (!document.hidden && autoPriceDue()) updateAllPrices({});
-}, 5 * 60 * 1000);
+  if (document.hidden) {
+    if (vault.unlocked && vault.hiddenAt &&
+        Date.now() - vault.hiddenAt >= LOCK_AFTER_HIDDEN_MS) lockApp();
+    return;
+  }
+  if (autoPriceDue()) updateAllPrices({});
+}, 30 * 1000);
 </script>
 </body>
 </html>
