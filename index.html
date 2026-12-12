@@ -51,6 +51,8 @@
       }
       try {
         var __t = localStorage.getItem("eli-fenxiang-theme-v1");
+        /* 深綠／酒紅已移除：用緊嗰兩款嘅人開頁即刻轉返深藍金，唔閃色 */
+        if (__t === "green" || __t === "burgundy") __t = "navy";
         if (__t === "holiday") __t = "hol-" + __holId();
         if (__t && __t !== "system") document.documentElement.setAttribute("data-theme", __t);
       } catch (e) {}
@@ -120,16 +122,6 @@
         --dim:#5b6b7f; --border:#dde3ec; --accent:#10243e; --on-accent:#ffffff;
         --gold:#b98a2f; --gold-ink:#8a6414; --on-gold:#10243e;
         --up:#067647; --down:#b42318; --blue:#175cd3; --teal:#0f766e; }
-      :root[data-theme="green"] { color-scheme: dark;
-        --bg:#0a1f18; --surface:#122b21; --surface2:#19382c; --text:#eaf5ef;
-        --dim:#a8c2b2; --border:#26503f; --accent:#7fd1a8; --on-accent:#0a1f18;
-        --gold:#d9b45c; --gold-ink:#e3c878; --on-gold:#141003;
-        --up:#32d583; --down:#ff8a7a; --blue:#84adff; --teal:#2dd4bf; }
-      :root[data-theme="burgundy"] { color-scheme: dark;
-        --bg:#220d12; --surface:#33141c; --surface2:#421b25; --text:#f7ecee;
-        --dim:#cdaab2; --border:#5a2a36; --accent:#e8a2b0; --on-accent:#2a0d13;
-        --gold:#d9b45c; --gold-ink:#e3c878; --on-gold:#1c1206;
-        --up:#32d583; --down:#ff8a7a; --blue:#a8c4ff; --teal:#2dd4bf; }
       /* 期間限定・初號機：深紫底、螢光綠重點（--gold 位）、橙色點綴
          （--accent 位）。提醒格仔：有數目 = 螢光綠外框淡底＋綠字，
          選中 = 螢光綠實心底＋深色字＋白內框＋剔號，一眼分到；
@@ -5468,9 +5460,7 @@ var THEMES = [
   { id: "navy", label: "深藍金", desc: "深藍底金色點綴", sw: ["#0b1522", "#152238", "#d9b45c"] },
   { id: "grey", label: "深灰", desc: "中性深灰", sw: ["#17181a", "#222428", "#c9a86a"] },
   { id: "black", label: "純黑", desc: "OLED 純黑底", sw: ["#000000", "#17171a", "#d9b45c"] },
-  { id: "light", label: "淺色", desc: "白底深藍字", sw: ["#f4f6f9", "#ffffff", "#b98a2f"] },
-  { id: "green", label: "深綠", desc: "深綠底金色點綴", sw: ["#0a1f18", "#122b21", "#d9b45c"] },
-  { id: "burgundy", label: "酒紅", desc: "酒紅底金色點綴", sw: ["#220d12", "#33141c", "#d9b45c"] }
+  { id: "light", label: "淺色", desc: "白底深藍字", sw: ["#f4f6f9", "#ffffff", "#b98a2f"] }
 ];
 /* 節日限定（自動）：節日前 14 日至後 3 日用該節日配色（兩個節日
    期間重疊就用日子最接近嗰個），期間外用下一個節日配色。
@@ -5536,10 +5526,16 @@ function currentHoliday() {
 function currentTheme() {
   try {
     var t = storageOK ? localStorage.getItem(THEME_KEY) : null;
+    /* 深綠／酒紅已移除：舊選擇自動轉返深藍金並寫返儲存，選擇器剔號都啱 */
+    if (t === "green" || t === "burgundy") {
+      try { localStorage.setItem(THEME_KEY, "navy"); } catch (e) { /* pref only */ }
+      return "navy";
+    }
     return THEMES.some(function (x) { return x.id === t; }) ? t : "system";
   } catch (e) { return "system"; }
 }
 function applyTheme(id, save) {
+  if (id === "green" || id === "burgundy") id = "navy";
   if (!THEMES.some(function (x) { return x.id === id; })) id = "system";
   if (id === "system") document.documentElement.removeAttribute("data-theme");
   else if (id === "holiday")
