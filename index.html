@@ -330,7 +330,7 @@
           <label class="switchline"><input type="checkbox" id="autoPriceToggle" checked />
             開 app 時自動更新</label>
         </div>
-        <p class="small dim" id="priceStatus">開 app 時會自動拉取港股／美股最新已收市價格，並補返待更新嘅 Issue price。</p>
+        <p class="small dim" id="priceStatus">開 app 時會自動拉取港股／美股最新已收市價格，並補返缺失／0 嘅期初價（Trade Date 收市價）。</p>
         <div class="fileline">
           <button class="btn goldbtn sm" data-action="auto-price-now">即時更新收市價</button>
           <span class="small dim">只採用已收市價格判定 KO／接貨，盤中唔會用未收市價；更新時只傳送股票代號，唔會傳送客戶資料。</span>
@@ -455,6 +455,12 @@ function loadTrades() {
     var raw = storageOK ? localStorage.getItem(LS_KEY) : memStore;
     trades = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(trades)) trades = [];
+    /* 舊版匯入可能存咗期初價 0 同誤標嘅曾到 KO：開 app 先清理，
+       0 當缺失（待自動補回 Trade Date 收市價），誤標清除後由
+       自動更新掃描歷史重新判定。 */
+    if (sanitizeAllTradePrices() && storageOK) {
+      try { localStorage.setItem(LS_KEY, JSON.stringify(trades)); } catch (e) { /* in-memory copy already cleaned */ }
+    }
   } catch (e) { trades = []; }
 }
 function persist() {
@@ -495,13 +501,18 @@ function esc(s) {
 function fmtMoney(v) { return v == null ? "—" : Math.round(v).toLocaleString("en-HK"); }
 function fmtMoneyCcy(ccy, v) { return v == null ? "—" : esc(ccy) + " " + fmtMoney(v); }
 function fmtPrice(v) {
-  if (v == null) return "—";
-  return v.toLocaleString("en-HK", { minimumFractionDigits: 2, maximumFractionDigits: v < 10 ? 3 : 2 });
+  var n = posPrice(v);
+  if (n == null) return "—";
+  return n.toLocaleString("en-HK", { minimumFractionDigits: 2, maximumFractionDigits: n < 10 ? 3 : 2 });
 }
-function fmtRate(v) { return v == null ? "—" : v.toFixed(2) + "%"; }
+function fmtRate(v) {
+  var n = v == null ? NaN : Number(v);
+  return isFinite(n) ? n.toFixed(2) + "%" : "—";
+}
 function fmtPct(v) {
-  if (v == null) return "—";
-  return (v > 0 ? "+" : "") + v.toFixed(2) + "%";
+  var n = v == null ? NaN : Number(v);
+  if (!isFinite(n)) return "—";
+  return (n > 0 ? "+" : "") + n.toFixed(2) + "%";
 }
 function fmtPp(v) { return (v > 0 ? "+" : "") + v.toFixed(2) + "pp"; }
 function fmtMoney2Ccy(ccy, v) {
@@ -514,6 +525,53 @@ function fmtShares(v) {
     : v.toLocaleString("en-HK", { maximumFractionDigits: 2 });
 }
 function fmtFxRate(v) { return v == null ? "—" : (v >= 1 ? v.toFixed(4) : v.toFixed(6)); }
+/* 價錢同障礙水平嘅 0／負數／非數字一律當缺失，唔當真價：
+   Excel 公式未計到、CSV 空欄、舊備份都可能出 0；當真價用會令
+   KO／接貨價變 0、百分比除以零出 Infinity%，仲會誤判曾到 KO。
+   缺失嘅期初價標示待更新，由自動更新用 Trade Date 收市價補回
+   （假期用之前最近交易日）；KO 價計唔到嗰陣，之前誤標嘅
+   曾到 KO 要清除，補回期初價後掃描歷史重新判定。 */
+function posPrice(v) {
+  if (v == null || v === "") return null;
+  var n = Number(v);
+  return isFinite(n) && n > 0 ? n : null;
+}
+function sanitizeTradePrices(t) {
+  if (!t || !Array.isArray(t.basket)) return false;
+  var changed = false;
+  ["koLevel", "strikeRatio", "kiLevel", "couponBarrier", "callBarrier"].forEach(function (k) {
+    var v = posPrice(t[k]);
+    if (t[k] !== v) { t[k] = v; changed = true; }
+  });
+  t.basket.forEach(function (u) {
+    var init = posPrice(u.initialPrice);
+    if (u.initialPrice !== init) { u.initialPrice = init; changed = true; }
+    if (init == null) {
+      if (!u.initialPricePending) { u.initialPricePending = true; changed = true; }
+      if (u.initialPriceDate) { u.initialPriceDate = null; changed = true; }
+    } else if (u.initialPricePending) { u.initialPricePending = false; changed = true; }
+    var close = posPrice(u.closePrice);
+    if (u.closePrice !== close) { u.closePrice = close; changed = true; }
+    if (close == null && (u.closeDate || u.closeChange != null || u.closeChangePercent != null)) {
+      u.closeDate = null; u.closeChange = null; u.closeChangePercent = null; changed = true;
+    }
+    if (u.closeChangePercent != null && !isFinite(Number(u.closeChangePercent))) {
+      u.closeChangePercent = null; changed = true;
+    }
+    var call = callPriceOf(t, u);
+    if (u.koHit && !(call > 0)) { u.koHit = false; u.koHitDate = null; changed = true; }
+    if (!u.koHit && u.koHitDate) { u.koHitDate = null; changed = true; }
+  });
+  var first = t.basket[0];
+  var top = first ? posPrice(first.initialPrice) : null;
+  if (t.initialPrice !== top) { t.initialPrice = top; changed = true; }
+  return changed;
+}
+function sanitizeAllTradePrices() {
+  var changed = false;
+  trades.forEach(function (t) { if (sanitizeTradePrices(t)) changed = true; });
+  return changed;
+}
 
 /* ================= dates ================= */
 function pad2(n) { return String(n).padStart(2, "0"); }
@@ -586,7 +644,7 @@ var COMPARABLE_MAP = {
   "ELI|MemoryDaily|AtExpiry|Basket": "E30"
 };
 function kiCategoryOf(t) {
-  if (t.kiType === "None" || t.kiLevel == null || t.kiLevel === 0) return "None";
+  if (t.kiType === "None" || !(t.kiLevel > 0)) return "None";
   return t.kiType === "AKI" ? "Daily" : "AtExpiry";
 }
 function deriveComparableFlag(t) {
@@ -608,8 +666,9 @@ function comparableOfTrade(t) {
 
 /* ================= calculations ================= */
 function perfOf(u) {
-  if (u.closePrice == null || u.initialPrice == null || u.initialPrice <= 0) return null;
-  return (u.closePrice / u.initialPrice) * 100;
+  var close = posPrice(u.closePrice), init = posPrice(u.initialPrice);
+  if (close == null || init == null) return null;
+  return (close / init) * 100;
 }
 function worstEntryOf(t) {
   var worst = null;
@@ -621,20 +680,22 @@ function worstEntryOf(t) {
 }
 function callBarrierOf(t) { return t.product === "PBE" ? t.callBarrier : t.koLevel; }
 function callPriceOf(t, u) {
-  var b = callBarrierOf(t);
-  return u.initialPrice != null && b != null ? (u.initialPrice * b) / 100 : null;
+  var init = posPrice(u.initialPrice), b = posPrice(callBarrierOf(t));
+  return init != null && b != null ? (init * b) / 100 : null;
 }
 function strikePriceOf(t, u) {
-  return u.initialPrice != null && t.strikeRatio != null ? (u.initialPrice * t.strikeRatio) / 100 : null;
+  var init = posPrice(u.initialPrice), r = posPrice(t.strikeRatio);
+  return init != null && r != null ? (init * r) / 100 : null;
 }
 function ekiPriceOf(t, u) {
-  if (t.kiType === "None" || t.kiLevel == null || t.kiLevel === 0) return null;
-  return u.initialPrice != null ? (u.initialPrice * t.kiLevel) / 100 : null;
+  if (t.kiType === "None" || !(t.kiLevel > 0)) return null;
+  var init = posPrice(u.initialPrice);
+  return init != null ? (init * t.kiLevel) / 100 : null;
 }
-function hasKI(t) { return ekiPriceOf(t, t.basket[0] || {}) != null || (t.kiType !== "None" && t.kiLevel != null && t.kiLevel !== 0); }
+function hasKI(t) { return ekiPriceOf(t, t.basket[0] || {}) != null || (t.kiType !== "None" && t.kiLevel > 0); }
 
 function koEvaluation(t, today) {
-  var barrier = callBarrierOf(t);
+  var barrier = posPrice(callBarrierOf(t));
   var worst = worstEntryOf(t);
   var base = { barrier: barrier, worst: worst, triggered: false, triggerDate: null };
   function done(extra) { var r = { barrier: barrier, worst: worst, triggered: false, triggerDate: null, reason: "" }; for (var k in extra) r[k] = extra[k]; return r; }
@@ -687,9 +748,9 @@ function excelStatusOf(t, today) {
   for (var i = 0; i < t.basket.length; i++) {
     var u = t.basket[i];
     var strike = strikePriceOf(t, u);
-    if (u.closePrice != null && strike != null && u.closePrice < strike) return "Potential to execute";
+    if (posPrice(u.closePrice) != null && strike != null && u.closePrice < strike) return "Potential to execute";
     var call = callPriceOf(t, u);
-    if (u.closePrice != null && call != null && u.closePrice >= call * 0.95) potentialCall = true;
+    if (posPrice(u.closePrice) != null && call != null && u.closePrice >= call * 0.95) potentialCall = true;
   }
   return potentialCall ? "Potential to call" : "N/A";
 }
@@ -722,7 +783,7 @@ function deliveredEntryOf(t, today) {
   if (ko.triggered && (!ko.triggerDate || !t.maturityDate || ko.triggerDate <= t.maturityDate)) return null;
   var u = worst.entry;
   var strike = strikePriceOf(t, u);
-  if (u.closePrice == null || strike == null || u.closePrice >= strike) return null;
+  if (posPrice(u.closePrice) == null || strike == null || u.closePrice >= strike) return null;
   if (hasKI(t)) {
     var kiPrice = ekiPriceOf(t, u);
     if (kiPrice == null || u.closePrice > kiPrice) return null;
@@ -864,7 +925,7 @@ function lifecycleOf(t, today) {
   if (t.maturityDate && today >= t.maturityDate) {
     for (var i = 0; i < t.basket.length; i++) {
       var u = t.basket[i], strike = strikePriceOf(t, u);
-      if (u.closePrice != null && strike != null && u.closePrice < strike)
+      if (posPrice(u.closePrice) != null && strike != null && u.closePrice < strike)
         return { stage: "executed", reason: "已接貨：到期時 " + u.code + " 收市 " + fmtPrice(u.closePrice) + " 低過接貨價 " + fmtPrice(strike) + "，客戶接貨" };
     }
   }
@@ -878,7 +939,7 @@ function lifecycleOf(t, today) {
   if (commenced) {
     for (var j = 0; j < t.basket.length; j++) {
       var u2 = t.basket[j], call = callPriceOf(t, u2);
-      if (u2.closePrice != null && call != null && call > 0 && u2.closePrice >= call * 0.95)
+      if (posPrice(u2.closePrice) != null && call != null && call > 0 && u2.closePrice >= call * 0.95)
         return { stage: "nearCall", reason: "接近 Call：" + u2.code + " 最新價 " + fmtPrice(u2.closePrice) + " 已達 Call 價 " + fmtPrice(call) + " 嘅 95% 或以上" };
     }
   }
@@ -978,10 +1039,10 @@ function buildAlerts(list, today) {
   list.forEach(function (t) {
     var life = lifecycleOf(t, today);
     if (life.stage === "settled") return;
-    var pendingIssue = t.basket.filter(function (u) { return u.initialPrice == null && u.initialPricePending; });
+    var pendingIssue = t.basket.filter(function (u) { return posPrice(u.initialPrice) == null; });
     if (pendingIssue.length > 0) alerts.push({
       id: t.id, type: "issuePending", label: "ISSUE 待更新", cls: "b-gold",
-      message: pendingIssue.map(function (u) { return u.code; }).join("、") + " 嘅 Issue price 待更新：Trade Date " + t.tradeDate + " 嘅收市價未出，冇用其他日子嘅價頂住；喺記錄度更新收市價嗰陣填返 Trade Date 收市價就得。"
+      message: pendingIssue.map(function (u) { return u.code; }).join("、") + " 嘅期初價待更新：自動更新收市價嗰陣會用 Trade Date " + t.tradeDate + " 嘅收市價補回（假期用之前最近交易日）；補回之前 KO／接貨價會顯示待更新。"
     });
     if (life.stage === "earlyCall") alerts.push({
       id: t.id, type: "earlyCall", label: "EARLY CALL", cls: "b-gold2",
@@ -1055,6 +1116,7 @@ function closeModal() {
 
 /* ================= rendering ================= */
 function render() {
+  sanitizeAllTradePrices();
   var today = todayISO();
   renderStrip(today);
   var alerts = buildAlerts(trades, today);
@@ -1277,46 +1339,53 @@ function tradeCard(t, today) {
     return "<tr><td>" + label + "</td>" + cells.join("") + "</tr>";
   }
   var closeRow = row("最新收市價", t.basket.map(function (u) {
-    var chg = u.closeChangePercent != null ? '<span class="sub ' + (u.closeChangePercent >= 0 ? "up" : "down") + '">' + fmtPct(u.closeChangePercent) + "</span>" : "";
-    var dt = u.closeDate ? '<span class="sub">' + u.closeDate + "</span>" : "";
-    return "<td class='num'><b>" + fmtPrice(u.closePrice) + "</b>" + chg + dt + "</td>";
+    var close = posPrice(u.closePrice);
+    var chg = close != null && u.closeChangePercent != null && isFinite(Number(u.closeChangePercent))
+      ? '<span class="sub ' + (u.closeChangePercent >= 0 ? "up" : "down") + '">' + fmtPct(u.closeChangePercent) + "</span>" : "";
+    var dt = close != null && u.closeDate ? '<span class="sub">' + u.closeDate + "</span>" : "";
+    return "<td class='num'><b>" + fmtPrice(close) + "</b>" + chg + dt + "</td>";
   }));
   var initRow = row("期初價 Initial Spot", t.basket.map(function (u) {
-    if (u.initialPrice == null && u.initialPricePending)
-      return "<td>待更新<span class='sub'>Trade Date 收市價未出</span></td>";
+    var init = posPrice(u.initialPrice);
+    if (init == null)
+      return "<td>待更新<span class='sub'>待自動補回 Trade Date 收市價</span></td>";
     var src = "";
-    if (u.initialPrice != null && u.initialPriceDate)
+    if (u.initialPriceDate)
       src = u.initialPriceDate === t.tradeDate
         ? "<span class='sub'>" + u.initialPriceDate + "（Trade Date 當日）</span>"
         : "<span class='sub'>" + u.initialPriceDate + "（Trade Date 非交易日，用之前最近交易日）</span>";
-    return "<td class='num'>" + fmtPrice(u.initialPrice) + src + "</td>";
+    return "<td class='num'>" + fmtPrice(init) + src + "</td>";
   }));
-  var koRow = row(t.product === "PBE" ? "Coupon Barrier 價" : "KO 障礙價（" + fmtRate(callBarrierOf(t)) + "）", t.basket.map(function (u) {
+  var koRow = row(t.product === "PBE" ? "Coupon Barrier 價" : "KO 障礙價（" + fmtRate(posPrice(callBarrierOf(t))) + "）", t.basket.map(function (u) {
+    var init = posPrice(u.initialPrice), close = posPrice(u.closePrice);
     var p = t.product === "PBE"
-      ? (u.initialPrice != null && t.couponBarrier != null ? (u.initialPrice * t.couponBarrier) / 100 : null)
+      ? (init != null && posPrice(t.couponBarrier) != null ? (init * t.couponBarrier) / 100 : null)
       : callPriceOf(t, u);
-    if (p == null) return "<td>—</td>";
-    var pct = u.closePrice != null ? (u.closePrice / p) * 100 : null;
-    var cls = u.koHit && t.product !== "PBE" ? ' class="num up"' : ' class="num"';
+    if (!(p > 0)) return init == null ? "<td>待更新</td>" : "<td>—</td>";
+    var pct = close != null ? (close / p) * 100 : null;
+    var hitKo = !!u.koHit && t.product !== "PBE";
+    var cls = hitKo ? ' class="num up"' : ' class="num"';
     return "<td" + cls + "><b>" + fmtPrice(p) + "</b>" +
-      (pct != null ? "<span class='sub'>收市 " + pct.toFixed(2) + "%</span>" : "") +
-      (u.koHit && t.product !== "PBE" ? "<span class='sub up'>曾到 KO" + (u.koHitDate ? " " + u.koHitDate : "") + "</span>" : "") + "</td>";
+      (pct != null && isFinite(pct) ? "<span class='sub'>收市 " + pct.toFixed(2) + "%</span>" : "") +
+      (hitKo ? "<span class='sub up'>曾到 KO" + (u.koHitDate ? " " + u.koHitDate : "") + "</span>" : "") + "</td>";
   }));
-  var strikeRow = row("接貨價 Strike（" + fmtRate(t.strikeRatio) + "）", t.basket.map(function (u) {
+  var strikeRow = row("接貨價 Strike（" + fmtRate(posPrice(t.strikeRatio)) + "）", t.basket.map(function (u) {
+    var init = posPrice(u.initialPrice), close = posPrice(u.closePrice);
     var p = strikePriceOf(t, u);
-    if (p == null) return "<td>—</td>";
-    var pct = u.closePrice != null && u.initialPrice != null ? (u.closePrice / u.initialPrice) * 100 : null;
-    var hit = u.closePrice != null && u.closePrice <= p;
+    if (!(p > 0)) return init == null ? "<td>待更新</td>" : "<td>—</td>";
+    var pct = close != null && init != null ? (close / init) * 100 : null;
+    var hit = close != null && close <= p;
     return "<td class='num" + (hit ? " down" : "") + "'><b>" + fmtPrice(p) + "</b>" +
-      (pct != null ? "<span class='sub'>收市/期初 " + pct.toFixed(2) + "%</span>" : "") + "</td>";
+      (pct != null && isFinite(pct) ? "<span class='sub'>收市/期初 " + pct.toFixed(2) + "%</span>" : "") + "</td>";
   }));
-  var kiRow = ki ? row("KI 障礙價（" + fmtRate(t.kiLevel) + "）", t.basket.map(function (u) {
+  var kiRow = ki ? row("KI 障礙價（" + fmtRate(posPrice(t.kiLevel)) + "）", t.basket.map(function (u) {
+    var init = posPrice(u.initialPrice), close = posPrice(u.closePrice);
     var p = ekiPriceOf(t, u);
-    if (p == null) return "<td>—</td>";
-    var pct = u.closePrice != null ? (u.closePrice / p) * 100 : null;
-    var hit = u.closePrice != null && u.closePrice <= p;
+    if (!(p > 0)) return init == null ? "<td>待更新</td>" : "<td>—</td>";
+    var pct = close != null ? (close / p) * 100 : null;
+    var hit = close != null && close <= p;
     return "<td class='num" + (hit ? " down" : "") + "'><b>" + fmtPrice(p) + "</b>" +
-      (pct != null ? "<span class='sub'>收市 " + pct.toFixed(2) + "%</span>" : "") + "</td>";
+      (pct != null && isFinite(pct) ? "<span class='sub'>收市 " + pct.toFixed(2) + "%</span>" : "") + "</td>";
   })) : "";
   var table = '<table class="details">' + colHead + nameRow + closeRow + initRow + koRow + strikeRow + kiRow + "</table>";
 
@@ -1422,15 +1491,15 @@ function basketFieldset(u, i) {
     fSelect("b-market-" + i, "市場", options(["HK", "US"], u.market)) +
     fInput("b-code-" + i, "代號（港股如 0700，美股如 AAPL）", u.code) +
     fInput("b-name-" + i, "股票名稱", u.stockName || "") +
-    fInput("b-init-" + i, "Issue price（Trade Date 收市價）", u.initialPrice, 'inputmode="decimal"') +
+    fInput("b-init-" + i, "Issue price（Trade Date 收市價，留空／0 會自動補回）", posPrice(u.initialPrice), 'inputmode="decimal"') +
     fInput("b-initdate-" + i, "Issue price 來源日期（自動填入先有）", u.initialPriceDate || "", "readonly") +
-    fInput("b-close-" + i, "最新收市價", u.closePrice, 'inputmode="decimal"') +
+    fInput("b-close-" + i, "最新收市價", posPrice(u.closePrice), 'inputmode="decimal"') +
     fInput("b-chgpct-" + i, "收市升跌 %", u.closeChangePercent, 'inputmode="decimal"') +
     fDate("b-closedate-" + i, "收市價日期", u.closeDate) +
     "</div>" +
-    '<label class="checkline"><input type="checkbox" id="b-pending-' + i + '"' + (u.initialPricePending ? " checked" : "") +
-      " /> Issue price 待更新（Trade Date 收市價未出，唔好用其他日子嘅價頂住）</label>" +
-    '<label class="checkline"><input type="checkbox" id="b-kohit-' + i + '"' + (u.koHit ? " checked" : "") +
+    '<label class="checkline"><input type="checkbox" id="b-pending-' + i + '"' + ((u.initialPricePending || posPrice(u.initialPrice) == null) ? " checked" : "") +
+      " /> Issue price 待更新（留空／0 會自動用 Trade Date 收市價補回，假期用之前最近交易日）</label>" +
+    '<label class="checkline"><input type="checkbox" id="b-kohit-' + i + '"' + ((u.koHit && posPrice(u.initialPrice) != null) ? " checked" : "") +
       " /> 曾到過 KO 障礙（Memory Daily 記憶）</label>" +
     '<div class="fgrid">' + fDate("b-kohitdate-" + i, "首次到 KO 日期", u.koHitDate) + "</div>" +
     (i > 0 ? '<button class="btn sm danger" data-action="remove-stock" data-i="' + i + '">移除呢隻股票</button>' : "") +
@@ -1521,15 +1590,15 @@ function readBasketFromForm() {
   var i = 0;
   while (document.getElementById("b-code-" + i)) {
     var code = str("b-code-" + i).toUpperCase();
-    var init = num("b-init-" + i);
-    var pending = document.getElementById("b-pending-" + i).checked;
-    if (pending) init = null;
+    /* 入咗有效期初價就以入嘅價為準，唔好俾待更新勾選洗走；
+       留空／0 先當待更新，儲存後自動補回。 */
+    var init = posPrice(num("b-init-" + i));
     out.push({
       code: code, market: str("b-market-" + i), stockName: str("b-name-" + i),
       initialPrice: init,
       initialPriceDate: init != null ? (str("b-initdate-" + i) || null) : null,
-      initialPricePending: pending,
-      closePrice: num("b-close-" + i), closeChange: null,
+      initialPricePending: init == null,
+      closePrice: posPrice(num("b-close-" + i)), closeChange: null,
       closeChangePercent: num("b-chgpct-" + i), closeDate: dateVal("b-closedate-" + i),
       koHit: document.getElementById("b-kohit-" + i).checked,
       koHitDate: dateVal("b-kohitdate-" + i), high52: null, low52: null
@@ -1558,7 +1627,7 @@ function readFormDraft() {
     });
   }
   var first = basket[0] || { code: "", market: "HK", initialPrice: null };
-  return {
+  var draft = {
     id: editingId, clientName: str("f-client"), rmName: str("f-rm"),
     issuer: str("f-issuer"), issuerCode: str("f-issuercode") || null,
     product: str("f-product"), currency: str("f-ccy") === "CNY" ? "CNH" : str("f-ccy"),
@@ -1590,6 +1659,8 @@ function readFormDraft() {
     market: first.market, underlying: first.code, stockName: first.stockName || "",
     initialPrice: first.initialPrice
   };
+  sanitizeTradePrices(draft);
+  return draft;
 }
 function refreshFormPreviews() {
   var d = readFormDraft();
@@ -1628,9 +1699,10 @@ function saveTrade() {
   if (d.notional != null && d.notional <= 0) { toast("金額要大過 0，或者留空做待補金額。", true); return; }
   d.couponRate = normalizeCoupon(d.couponRate);
   /* auto koHit memory: latest close at/above KO price marks the hit */
+  sanitizeTradePrices(d);
   d.basket.forEach(function (u) {
     var call = callPriceOf(d, u);
-    if (call != null && u.closePrice != null && u.closePrice >= call && !u.koHit) {
+    if (call != null && call > 0 && posPrice(u.closePrice) != null && u.closePrice >= call && !u.koHit) {
       u.koHit = true;
       if (!u.koHitDate) u.koHitDate = u.closeDate || todayISO();
     }
@@ -1657,10 +1729,10 @@ function openPriceUpdate(id) {
   var rows = t.basket.map(function (u, i) {
     return '<fieldset><legend>' + esc(u.code) + " " + esc(u.stockName || "") + "</legend>" +
       '<div class="fgrid">' +
-      fInput("p-close-" + i, "最新收市價", u.closePrice, 'inputmode="decimal"') +
+      fInput("p-close-" + i, "最新收市價", posPrice(u.closePrice), 'inputmode="decimal"') +
       fInput("p-chg-" + i, "升跌 %", u.closeChangePercent, 'inputmode="decimal"') +
       fDate("p-date-" + i, "收市日期", u.closeDate || todayISO()) +
-      fInput("p-init-" + i, "Issue price（待更新嗰陣喺度填返 Trade Date 收市價）", u.initialPrice, 'inputmode="decimal"') +
+      fInput("p-init-" + i, "Issue price（待更新嗰陣喺度填返 Trade Date 收市價）", posPrice(u.initialPrice), 'inputmode="decimal"') +
       "</div></fieldset>";
   }).join("");
   openModal("<h3>更新收市價 — " + esc(t.clientName) + " · " + esc(t.issuerCode || "") + "</h3>" + rows +
@@ -1672,25 +1744,27 @@ function openPriceUpdate(id) {
 function savePrice() {
   var t = trades.find(function (x) { return x.id === priceTradeId; });
   if (!t) return;
+  sanitizeTradePrices(t);
   t.basket.forEach(function (u, i) {
-    var c = num("p-close-" + i);
+    var c = posPrice(num("p-close-" + i));
     if (c != null) u.closePrice = c;
     var chg = num("p-chg-" + i);
     if (document.getElementById("p-chg-" + i).value !== "") u.closeChangePercent = chg;
     var dt = dateVal("p-date-" + i);
     if (c != null && dt) u.closeDate = dt;
-    var init = num("p-init-" + i);
-    if (init != null && u.initialPrice == null) {
+    var init = posPrice(num("p-init-" + i));
+    if (init != null && posPrice(u.initialPrice) == null) {
       u.initialPrice = init;
       u.initialPricePending = false;
       u.initialPriceDate = t.tradeDate;
     }
     var call = callPriceOf(t, u);
-    if (call != null && u.closePrice != null && u.closePrice >= call && !u.koHit) {
+    if (call != null && call > 0 && posPrice(u.closePrice) != null && u.closePrice >= call && !u.koHit) {
       u.koHit = true;
       if (!u.koHitDate) u.koHitDate = u.closeDate || todayISO();
     }
   });
+  sanitizeTradePrices(t);
   var first = t.basket[0];
   if (first) { t.initialPrice = first.initialPrice; }
   persist(); closeModal(); render();
@@ -2016,11 +2090,11 @@ function derivedUnderlyings(t) {
   return t.basket.map(function (u) {
     return {
       code: u.code, market: u.market, stockName: u.stockName || "", currency: t.currency,
-      initialPrice: u.initialPrice, initialPriceDate: u.initialPriceDate,
-      initialPricePending: u.initialPricePending, closePrice: u.closePrice,
+      initialPrice: posPrice(u.initialPrice), initialPriceDate: u.initialPriceDate,
+      initialPricePending: posPrice(u.initialPrice) == null, closePrice: posPrice(u.closePrice),
       closeChange: u.closeChange, closeChangePercent: u.closeChangePercent, closeDate: u.closeDate,
-      callPrice: callPriceOf(t, u) || 0, strikePrice: strikePriceOf(t, u) || 0,
-      ekiPrice: ekiPriceOf(t, u) || 0, koHit: u.koHit, koHitDate: u.koHitDate,
+      callPrice: callPriceOf(t, u), strikePrice: strikePriceOf(t, u),
+      ekiPrice: ekiPriceOf(t, u), koHit: !!u.koHit && callPriceOf(t, u) != null, koHitDate: u.koHitDate,
       high52: u.high52, low52: u.low52
     };
   });
@@ -2112,8 +2186,8 @@ function exportCsv() {
       var u = t.basket[i];
       if (!u) { cells.push("", "", "", "", "", ""); continue; }
       cells.push(sheetCode(u),
-        u.closePrice == null ? "" : u.closePrice,
-        u.initialPrice == null ? "" : u.initialPrice,
+        posPrice(u.closePrice) == null ? "" : u.closePrice,
+        posPrice(u.initialPrice) == null ? "" : u.initialPrice,
         ratioNum(callPriceOf(t, u)), ratioNum(strikePriceOf(t, u)), ratioNum(ekiPriceOf(t, u) || 0));
     }
     var comp = comparableOfTrade(t);
@@ -2150,7 +2224,9 @@ function toPercent(v) {
 }
 function plainNum(v) {
   if (v == null) return null;
-  var n = Number(String(v).replace(/,/g, "").trim());
+  var s = String(v).replace(/,/g, "").trim();
+  if (s === "") return null;
+  var n = Number(s);
   return isNaN(n) ? null : n;
 }
 /* Excel 存 CSV 會跟地區格式寫日期（DD/MM/YYYY、YYYY/MM/DD 等），唔會跟儲存格格式，
@@ -2254,14 +2330,30 @@ function previewCsv(text) {
       var code = String(slotCol(row, "Underlying", s) || "").trim();
       if (!code) continue;
       var isHK = /^\d+$/.test(code);
+      var codeUp = code.toUpperCase();
+      /* Issue price 空欄／0 當缺失，唔當真價：匯入後自動用 Trade Date
+         收市價補回。更新現有記錄嗰陣，CSV 冇期初價就沿用現有有效期初價
+         同曾到 KO 記錄，唔好洗走。 */
+      var initPx = posPrice(plainNum(slotCol(row, "Issue price", s)));
+      var prev = existing ? existing.basket.find(function (o) {
+        return o.code.replace(/^0+(?=\d)/, "") === codeUp.replace(/^0+(?=\d)/, "");
+      }) : null;
+      if (initPx == null && prev && posPrice(prev.initialPrice) != null) initPx = prev.initialPrice;
       basket.push({
-        code: code.toUpperCase(), market: isHK ? "HK" : "US", stockName: "",
-        initialPrice: plainNum(slotCol(row, "Issue price", s)),
-        initialPriceDate: null,
-        initialPricePending: plainNum(slotCol(row, "Issue price", s)) == null,
-        closePrice: plainNum(slotCol(row, "latest price", s)),
-        closeChange: null, closeChangePercent: null, closeDate: null,
-        koHit: false, koHitDate: null, high52: null, low52: null
+        code: codeUp, market: isHK ? "HK" : "US",
+        stockName: prev ? (prev.stockName || "") : "",
+        initialPrice: initPx,
+        initialPriceDate: initPx != null && prev && prev.initialPrice === initPx ? (prev.initialPriceDate || null) : null,
+        initialPricePending: initPx == null,
+        closePrice: posPrice(plainNum(slotCol(row, "latest price", s))) ||
+          (prev ? posPrice(prev.closePrice) : null),
+        closeChange: prev && posPrice(plainNum(slotCol(row, "latest price", s))) == null ? (prev.closeChange != null ? prev.closeChange : null) : null,
+        closeChangePercent: prev && posPrice(plainNum(slotCol(row, "latest price", s))) == null ? (prev.closeChangePercent != null ? prev.closeChangePercent : null) : null,
+        closeDate: prev && posPrice(plainNum(slotCol(row, "latest price", s))) == null ? (prev.closeDate || null) : null,
+        koHit: !!(prev && prev.koHit && initPx != null),
+        koHitDate: prev && prev.koHit && initPx != null ? (prev.koHitDate || null) : null,
+        high52: prev ? (prev.high52 != null ? prev.high52 : null) : null,
+        low52: prev ? (prev.low52 != null ? prev.low52 : null) : null
       });
     }
     if (basket.length === 0) errs.push("冇任何 Underlying 代號");
@@ -2309,8 +2401,13 @@ function previewCsv(text) {
       underlying: basket.length ? basket[0].code : "",
       stockName: "", initialPrice: basket.length ? basket[0].initialPrice : null
     };
+    sanitizeTradePrices(trade);
+    var missingInit = trade.basket.filter(function (u) { return posPrice(u.initialPrice) == null; });
     parsed.push({ rowNo: headerIdx + ri + 2, trade: errs.length ? null : trade, errors: errs,
       action: existing ? "更新" : "新增", amountStatus: amountStatus, amountNote: amountNote,
+      initialNote: missingInit.length
+        ? missingInit.map(function (u) { return u.code; }).join("、") + " 期初價缺失／0，匯入後自動用 Trade Date 收市價補回"
+        : "",
       label: customer + " · " + (issuerCode || "") + " · " + (tradeDate || tradeDateRaw) });
   });
   csvPending = parsed;
@@ -2326,6 +2423,7 @@ function previewCsv(text) {
       return '<div class="alert-item"><span class="badge ' + (p.trade ? (p.action === "更新" ? "b-blue" : "b-teal") : "b-red") + '">' +
         (p.trade ? p.action : "跳過") + "</span> 第 " + p.rowNo + " 行 " + esc(p.label) +
         (p.amountNote ? '<br><span class="dim small">' + esc(p.amountNote) + "</span>" : "") +
+        (p.initialNote ? '<br><span class="dim small">' + esc(p.initialNote) + "</span>" : "") +
         (p.errors.length ? '<br><span class="down small">' + esc(p.errors.join("；")) + "</span>" : "") + "</div>";
     }).join("") +
     '<div class="fileline"><button class="btn primary" data-action="confirm-csv">確認匯入</button>' +
@@ -2337,6 +2435,7 @@ function confirmCsv() {
   var n = 0;
   csvPending.forEach(function (p) {
     if (!p.trade) return;
+    sanitizeTradePrices(p.trade);
     var idx = trades.findIndex(function (t) { return t.id === p.trade.id; });
     if (idx >= 0) trades[idx] = p.trade; else trades.push(p.trade);
     n++;
@@ -2354,10 +2453,10 @@ function normalizeImported(raw) {
     basket = raw.basket.map(function (b) {
       return {
         code: String(b.code || "").toUpperCase(), market: b.market || "HK",
-        stockName: b.stockName || "", initialPrice: b.initialPrice != null ? b.initialPrice : null,
+        stockName: b.stockName || "", initialPrice: posPrice(b.initialPrice),
         initialPriceDate: b.initialPriceDate || null,
         initialPricePending: !!b.initialPricePending || b.initialPrice == null,
-        closePrice: b.closePrice != null ? b.closePrice : null,
+        closePrice: posPrice(b.closePrice),
         closeChange: b.closeChange != null ? b.closeChange : null,
         closeChangePercent: b.closeChangePercent != null ? b.closeChangePercent : null,
         closeDate: b.closeDate || null, koHit: !!b.koHit, koHitDate: b.koHitDate || null,
@@ -2368,9 +2467,9 @@ function normalizeImported(raw) {
     basket = raw.underlyings.map(function (b) {
       return {
         code: String(b.code || "").toUpperCase(), market: b.market || "HK",
-        stockName: b.stockName || "", initialPrice: b.initialPrice != null ? b.initialPrice : null,
+        stockName: b.stockName || "", initialPrice: posPrice(b.initialPrice),
         initialPriceDate: b.initialPriceDate || null, initialPricePending: !!b.initialPricePending,
-        closePrice: b.closePrice != null ? b.closePrice : null,
+        closePrice: posPrice(b.closePrice),
         closeChange: b.closeChange != null ? b.closeChange : null,
         closeChangePercent: b.closeChangePercent != null ? b.closeChangePercent : null,
         closeDate: b.closeDate || null, koHit: !!b.koHit, koHitDate: b.koHitDate || null,
@@ -2380,14 +2479,14 @@ function normalizeImported(raw) {
   }
   if (basket.length === 0 && raw.underlying) {
     basket = [{ code: String(raw.underlying).toUpperCase(), market: raw.market || "HK",
-      stockName: raw.stockName || "", initialPrice: raw.initialPrice != null ? raw.initialPrice : null,
-      initialPriceDate: null, initialPricePending: false,
-      closePrice: raw.closePrice != null ? raw.closePrice : null, closeChange: raw.closeChange != null ? raw.closeChange : null,
+      stockName: raw.stockName || "", initialPrice: posPrice(raw.initialPrice),
+      initialPriceDate: null, initialPricePending: posPrice(raw.initialPrice) == null,
+      closePrice: posPrice(raw.closePrice), closeChange: raw.closeChange != null ? raw.closeChange : null,
       closeChangePercent: raw.closeChangePercent != null ? raw.closeChangePercent : null,
       closeDate: raw.closeDate || null, koHit: false, koHitDate: null, high52: null, low52: null }];
   }
   var first = basket[0] || { code: "", market: "HK", stockName: "", initialPrice: null };
-  return {
+  var imported = {
     id: uid(), clientName: raw.clientName || "", tradeDate: raw.tradeDate || todayISO(),
     issuer: raw.issuer || "BNP", product: raw.product || "FCN",
     market: raw.market || first.market, underlying: first.code, stockName: first.stockName,
@@ -2420,6 +2519,8 @@ function normalizeImported(raw) {
     kiType: raw.kiType || "None", kiLevel: raw.kiLevel != null ? raw.kiLevel : null,
     status: raw.status || "active", notes: raw.notes || "", basket: basket
   };
+  sanitizeTradePrices(imported);
+  return imported;
 }
 function importJsonText(text) {
   var data;
@@ -2661,6 +2762,40 @@ function fetchTradingViewQuote(code, market) {
   }
   return attempt(0);
 }
+/* 東方財富歷史日線後備：騰訊拉唔到、又需要舊價（補期初價／掃曾到 KO）
+   嗰陣用；港股市場碼 116，美股逐個試 NASDAQ／NYSE／AMEX 並核對代號，
+   避免同名代號攞錯股票。只傳送股票代號同日期範圍。 */
+function fetchEastmoneyHistory(s) {
+  var markets = s.market === "HK" ? ["116"] : ["105", "106", "107"];
+  var code = s.market === "HK"
+    ? String(s.code).replace(/\D/g, "").padStart(5, "0")
+    : String(s.code).toUpperCase().replace(/[/-]([A-Z])$/, ".$1");
+  var beg = addDaysISO(s.needFrom, -14).replace(/-/g, "");
+  var end = marketClock(s.market).date.replace(/-/g, "");
+  function attempt(i) {
+    if (i >= markets.length) return Promise.reject(new Error("eastmoney symbol not found"));
+    var url = "https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=" +
+      markets[i] + "." + code +
+      "&ut=fa5fd1943c7b386f172d6893dbfba10b&fields1=f1,f2,f3&fields2=f51,f52,f53,f54,f55,f56" +
+      "&klt=101&fqt=0&beg=" + beg + "&end=" + end;
+    return fetchJson(url, 8000).then(function (j) {
+      var d = j && j.data, klines = d && d.klines;
+      var got = d ? String(d.code || "").toUpperCase().replace(/^0+(?=\d)/, "") : "";
+      var want = code.toUpperCase().replace(/^0+(?=\d)/, "");
+      if (!Array.isArray(klines) || klines.length === 0 || got !== want) return attempt(i + 1);
+      var bars = [];
+      klines.forEach(function (line) {
+        var p = String(line).split(",");
+        var close = parseFloat(p[2]);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(p[0]) && close > 0) bars.push({ date: p[0], close: close });
+      });
+      if (bars.length === 0) return attempt(i + 1);
+      bars.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+      return { bars: bars, qt: null, name: d.name || "", source: "東方財富" };
+    }, function () { return attempt(i + 1); });
+  }
+  return attempt(0);
+}
 function fetchSymbolQuote(s) {
   var sym = tencentSymbol(s.code, s.market);
   return fetchTencentQuote(sym, s.market, s.needFrom)
@@ -2669,11 +2804,17 @@ function fetchSymbolQuote(s) {
       return new Promise(function (resolve) { setTimeout(resolve, 800); })
         .then(function () { return fetchTencentQuote(sym, s.market, s.needFrom); });
     })
+    .catch(function () {
+      return s.needFrom ? fetchEastmoneyHistory(s) : Promise.reject(new Error("no history needed"));
+    })
     .catch(function () { return fetchTradingViewQuote(s.code, s.market); });
 }
 /* 將一隻股票嘅報價套用到一筆記錄嘅標的；回傳有冇改動同改咗啲乜。 */
-function applyQuote(t, u, q, needFrom) {
-  var out = { changed: false, updated: false, filledIssue: false, koHit: false, latestDate: null };
+function applyQuote(t, u, q, needFrom, freezeLatest) {
+  /* 先清理：期初價 0／缺失當待更新，KO 價計唔到嗰陣誤標嘅曾到 KO
+     先清除，下面補回期初價後再掃描歷史重新判定，唔會保留誤標。 */
+  var cleaned = sanitizeTradePrices(t);
+  var out = { changed: cleaned, updated: false, filledIssue: false, koHit: false, latestDate: null };
   var clock = marketClock(u.market);
   var floor = needFrom ? addDaysISO(needFrom, -20) : addDaysISO(clock.date, -31);
   var completed = q.bars.filter(function (b) {
@@ -2704,8 +2845,9 @@ function applyQuote(t, u, q, needFrom) {
   if (latestChgPct == null && q.qt && q.qt.date === latest.date) {
     latestChgPct = q.qt.changePct; latestChgAbs = q.qt.changeAbs;
   }
-  /* 最新收市價：唔覆寫日期更新嘅人手輸入 */
-  if (!u.closeDate || latest.date >= u.closeDate) {
+  /* 最新收市價：唔覆寫日期更新嘅人手輸入；已結算記錄只補期初價嗰陣
+     凍結最新價，唔好因為補價改變已結算判定。 */
+  if ((!freezeLatest || posPrice(u.closePrice) == null) && (!u.closeDate || latest.date >= u.closeDate)) {
     if (u.closePrice !== latest.close || u.closeDate !== latest.date) {
       u.closePrice = latest.close; u.closeDate = latest.date;
       out.changed = true; out.updated = true;
@@ -2716,8 +2858,9 @@ function applyQuote(t, u, q, needFrom) {
       u.closeChange = latestChgAbs; out.changed = true;
     }
   }
-  /* 補返 Issue price：Trade Date 已收市先填；非交易日用之前最近交易日 */
-  if (u.initialPrice == null && t.tradeDate <= latest.date) {
+  /* 補返期初價：缺失／0 都補；Trade Date 已收市先填，
+     非交易日用之前最近交易日（14 日內）並記低來源日期。 */
+  if (posPrice(u.initialPrice) == null && t.tradeDate <= latest.date) {
     var bar = null;
     completed.forEach(function (b) { if (b.date <= t.tradeDate) bar = b; });
     if (!bar && latest.date === t.tradeDate) bar = latest;
@@ -2731,7 +2874,7 @@ function applyQuote(t, u, q, needFrom) {
   /* 掃描已收市歷史，記錄曾到 KO（Memory Daily 記憶；只加唔減） */
   if (t.product !== "PBE") {
     var call = callPriceOf(t, u);
-    if (call != null) {
+    if (call != null && call > 0) {
       var start = t.callCommencementDate && t.callCommencementDate > t.tradeDate
         ? t.callCommencementDate : t.tradeDate;
       var hit = null;
@@ -2749,7 +2892,7 @@ function applyQuote(t, u, q, needFrom) {
 }
 function needFromFor(t, u) {
   var need = null;
-  if (u.initialPrice == null) need = t.tradeDate;
+  if (posPrice(u.initialPrice) == null) need = t.tradeDate;
   if (t.product !== "PBE" && !u.koHit) {
     var start = t.callCommencementDate && t.callCommencementDate > t.tradeDate
       ? t.callCommencementDate : t.tradeDate;
@@ -2761,35 +2904,43 @@ function updateAllPrices(opts) {
   opts = opts || {};
   if (autoPrice.running) return Promise.resolve();
   var today = todayISO();
-  var jobs = {}; /* market|code -> {code, market, needFrom, targets:[{t,u,needFrom}]} */
+  var cleanedAll = sanitizeAllTradePrices();
+  var jobs = {}; /* market|code -> {code, market, needFrom, targets:[{t,u,needFrom,freezeLatest}]} */
   trades.forEach(function (t) {
     if (opts.onlyId && t.id !== opts.onlyId) return;
-    if (lifecycleOf(t, today).stage === "settled") return;
+    var settled = lifecycleOf(t, today).stage === "settled";
+    /* 已結算記錄平時唔更新最新價，但期初價缺失／0 仍要補回，
+       否則 KO／接貨價永遠待更新；補價嗰陣凍結最新價。
+       人手指定更新嗰筆就照常更新。 */
+    var missingInit = t.basket.some(function (u) { return posPrice(u.initialPrice) == null; });
+    if (settled && !missingInit && !opts.onlyId) return;
+    var freezeLatest = settled && !opts.onlyId;
     t.basket.forEach(function (u) {
       if (!u.code) return;
       var key = u.market + "|" + u.code.toUpperCase();
       var need = needFromFor(t, u);
       if (!jobs[key]) jobs[key] = { code: u.code, market: u.market, needFrom: need, targets: [] };
       if (need && (!jobs[key].needFrom || need < jobs[key].needFrom)) jobs[key].needFrom = need;
-      jobs[key].targets.push({ t: t, u: u, needFrom: need });
+      jobs[key].targets.push({ t: t, u: u, needFrom: need, freezeLatest: freezeLatest });
     });
   });
   var list = Object.keys(jobs).map(function (k) { return jobs[k]; });
   if (list.length === 0) {
-    setPriceStatus("暫時冇未完結記錄需要更新收市價。");
+    if (cleanedAll) { persist(); render(); }
+    setPriceStatus("暫時冇記錄需要更新收市價。");
     if (opts.manual) toast("冇記錄需要更新收市價。");
     return Promise.resolve();
   }
   autoPrice.running = true;
   autoPrice.lastAttempt = Date.now();
   setPriceStatus("更新緊收市價…（" + list.length + " 隻股票）");
-  var stats = { updated: 0, filled: 0, ko: 0, failed: [], latestDate: null, changed: false };
+  var stats = { updated: 0, filled: 0, ko: 0, failed: [], latestDate: null, changed: cleanedAll };
   function runBatch(i) {
     if (i >= list.length) return Promise.resolve();
     return Promise.all(list.slice(i, i + 3).map(function (job) {
       return fetchSymbolQuote(job).then(function (q) {
         job.targets.forEach(function (tg) {
-          var r = applyQuote(tg.t, tg.u, q, tg.needFrom);
+          var r = applyQuote(tg.t, tg.u, q, tg.needFrom, tg.freezeLatest);
           if (r.changed) stats.changed = true;
           if (r.updated) stats.updated++;
           if (r.filledIssue) stats.filled++;
@@ -2811,7 +2962,7 @@ function updateAllPrices(opts) {
     var parts = ["上次自動更新 " + hhmm];
     if (stats.latestDate) parts.push("最新收市日 " + stats.latestDate);
     parts.push(stats.updated > 0 ? "更新咗 " + stats.updated + " 個標的收市價" : "收市價已經係最新");
-    if (stats.filled > 0) parts.push("補返 Issue price " + stats.filled + " 隻");
+    if (stats.filled > 0) parts.push("補返期初價 " + stats.filled + " 隻");
     if (stats.ko > 0) parts.push("新記錄到曾到 KO " + stats.ko + " 隻");
     if (stats.failed.length > 0)
       parts.push("拉唔到：" + stats.failed.join("、") + "（顯示緊上次儲存嘅價，可用人手更新）");
