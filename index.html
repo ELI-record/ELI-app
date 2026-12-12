@@ -717,15 +717,17 @@ function deliveredEntryOf(t, today) {
 function deliveredLabel(d) {
   return d.entry.code + (d.entry.stockName ? " " + d.entry.stockName : "");
 }
-/* 接貨股數（每張 ELI 面值 10,000 本金貨幣）：
-   張數 = 本金 ÷ 10,000；匯率拎到期日 spot（1 單位本金貨幣 = 匯率 單位股票貨幣，
+/* 接貨股數（每張 ELI 面值跟本金貨幣：EUR／GBP／USD／CAD／CNH／NZD／AUD／HKD
+   每張 10,000；JPY 每張 1,000,000）：
+   張數 = 本金 ÷ 面值；匯率拎到期日 spot（1 單位本金貨幣 = 匯率 單位股票貨幣，
    假期用之前最近營業日，自動拉取；拉唔到／同 confirmation 唔同可人手改，存喺該筆記錄）；
-   每張股數 = 向下取整（10,000 × 匯率 ÷ 接貨價 Strike）；總股數 = 每張股數 × 張數；
+   每張股數 = 向下取整（面值 × 匯率 ÷ 接貨價 Strike）；總股數 = 每張股數 × 張數；
    Odd lot 現金（本金貨幣）= 本金 − 總股數 × Strike ÷ 匯率。
    本金同股票同一貨幣匯率 = 1，唔使拉匯率。
    驗證（用戶實際數字）：AUD 140,000 = 14 張，9988 Strike 104.98 HKD，
-   到期匯率約 5.26238 → 每張 ⌊10,000×5.26238÷104.98⌋ = 501 股，
+   到期匯率約 5.2623765 → 每張 ⌊10,000×5.2623765÷104.98⌋ = 501 股，
    總共 7,014 股，odd lot 現金 AUD 76.58。 */
+function denominationOf(ccy) { return ccy === "JPY" ? 1000000 : 10000; }
 function stockCcyOf(entry) { return entry.market === "US" ? "USD" : "HKD"; }
 function deliveryFxForDate(t) { return t.maturityDate || t.settlementDate || null; }
 function deliveryFxOf(t, delivered) {
@@ -742,12 +744,13 @@ function deliveryFxOf(t, delivered) {
 function deliverySharesOf(t, delivered) {
   var strike = strikePriceOf(t, delivered.entry);
   var fx = deliveryFxOf(t, delivered);
+  var denom = denominationOf(t.currency);
   var base = { strike: strike, fx: fx, stockCcy: stockCcyOf(delivered.entry),
-    pair: t.currency + "/" + stockCcyOf(delivered.entry),
-    units: t.notional != null ? t.notional / 10000 : null };
+    pair: t.currency + "/" + stockCcyOf(delivered.entry), denomination: denom,
+    units: t.notional != null ? t.notional / denom : null };
   if (t.notional == null || strike == null || strike <= 0) { base.pending = "terms"; return base; }
   if (!fx) { base.pending = "fx"; return base; }
-  base.perUnit = Math.floor((10000 * fx.rate) / strike + 1e-9);
+  base.perUnit = Math.floor((denom * fx.rate) / strike + 1e-9);
   base.totalShares = base.perUnit * base.units;
   base.oddLot = t.notional - (base.totalShares * strike) / fx.rate;
   if (Math.abs(base.oddLot) < 0.005) base.oddLot = 0;
@@ -1095,7 +1098,8 @@ function tradeCard(t, today) {
     } else {
       main += " · <b class='num'>" + fmtShares(ds.totalShares) + " 股</b>" +
         " · Odd lot 現金 <b class='num'>" + fmtMoney2Ccy(t.currency, ds.oddLot) + "</b>";
-      sub = '<br><span class="sub">' + fmtShares(ds.units) + " 張 × 每張 " + fmtShares(ds.perUnit) +
+      sub = '<br><span class="sub">' + fmtShares(ds.units) + " 張（每張 " +
+        fmtMoneyCcy(t.currency, ds.denomination) + "）× 每張 " + fmtShares(ds.perUnit) +
         " 股 · 接貨價 " + fmtPrice(ds.strike) + " " + esc(ds.stockCcy) + " · " +
         (ds.fx.source === "same"
           ? "本金同股票同一貨幣，匯率 1"
@@ -1572,8 +1576,9 @@ function deliveryFxPreview(t, delivered, rate) {
   if (!(rate > 0)) return "入匯率之後即刻計俾你睇：每張股數、總股數同 odd lot 現金。";
   var strike = strikePriceOf(t, delivered.entry);
   if (t.notional == null || strike == null || strike <= 0) return "未有齊本金／接貨價，計唔到股數。";
-  var units = t.notional / 10000;
-  var perUnit = Math.floor((10000 * rate) / strike + 1e-9);
+  var denom = denominationOf(t.currency);
+  var units = t.notional / denom;
+  var perUnit = Math.floor((denom * rate) / strike + 1e-9);
   var total = perUnit * units;
   var odd = t.notional - (total * strike) / rate;
   if (Math.abs(odd) < 0.005) odd = 0;
@@ -1592,7 +1597,7 @@ function openDeliveryFx(id) {
   openModal("<h3>接貨到期匯率 — " + esc(t.issuerCode || t.clientName) + "</h3>" +
     "<p>已接貨：<b>" + esc(deliveredLabel(delivered)) + "</b> · 本金 " +
     (t.notional == null ? "待補" : fmtMoneyCcy(t.currency, t.notional)) +
-    "（" + fmtShares(ds.units) + " 張，每張 10,000）· 接貨價 " + fmtPrice(ds.strike) +
+    "（" + fmtShares(ds.units) + " 張，每張 " + fmtMoneyCcy(t.currency, ds.denomination) + "）· 接貨價 " + fmtPrice(ds.strike) +
     " " + esc(ds.stockCcy) + "</p>" +
     '<p class="small dim">匯率拎到期日（' + esc(forDate || "未填") + "）spot：1 " + esc(t.currency) +
     " = 幾多 " + esc(ds.stockCcy) + "。自動拉取用 ECB 參考匯率，假期用之前最近營業日；" +
