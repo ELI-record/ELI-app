@@ -86,6 +86,15 @@
       h3 { font-size: 15px; margin: 0 0 8px; }
       .dim { color: var(--dim); }
       .small { font-size: 12.5px; }
+      .page-foot {
+        display: flex; gap: 14px; align-items: center; justify-content: center;
+        margin: 28px 0 4px; color: var(--dim); font-size: 12.5px;
+      }
+      .foot-feedback {
+        color: var(--dim); text-decoration: underline; text-underline-offset: 3px;
+        padding: 6px 2px;
+      }
+      .foot-feedback:hover, .foot-feedback:focus-visible { color: var(--text); }
       .gold { color: var(--gold-ink); }
       .up { color: var(--up); }
       .down { color: var(--down); }
@@ -446,6 +455,11 @@
           <button class="btn goldbtn" data-action="open-tutorial">點樣加入主畫面？（iPhone）</button>
         </div>
       </section>
+
+      <footer class="page-foot">
+        <span>by Norris</span>
+        <a class="foot-feedback" href="mailto:norrisshum@gmail.com?subject=ELI%20%E8%A8%98%E9%8C%84%E6%84%8F%E8%A6%8B">俾意見</a>
+      </footer>
     </main>
 
     <!-- record form -->
@@ -612,6 +626,14 @@ function sanitizeTradePrices(t) {
     var call = callPriceOf(t, u);
     if (u.koHit && !(call > 0)) { u.koHit = false; u.koHitDate = null; changed = true; }
     if (!u.koHit && u.koHitDate) { u.koHitDate = null; changed = true; }
+    /* Call Date 只由 Call Commencement（第一個觀察期結束後第一個
+       交易日）起計：Commencement 之前到過 KO 價唔算 Memory Event，
+       之前標咗嘅 koHitDate 如果早過 Commencement（或者去到／過咗
+       Expiry）要清走，之後由歷史掃描喺有效範圍內重新判定首次日，
+       唔可以俾第一期未完就誤判提早贖回。 */
+    if (u.koHitDate && !koHitDateInWindow(t, u.koHitDate)) {
+      u.koHit = false; u.koHitDate = null; changed = true;
+    }
   });
   var first = t.basket[0];
   var top = first ? posPrice(first.initialPrice) : null;
@@ -757,20 +779,35 @@ function historyBarsOf(u) {
     .sort(function (a, b) { return a.date < b.date ? -1 : 1; });
 }
 function koScanStartOf(t) {
-  return t.callCommencementDate && t.callCommencementDate > t.tradeDate
-    ? t.callCommencementDate : t.tradeDate;
+  /* termsheet：Call Date(s) 係由 Call Commencement Date（包括當日）
+     起每個 Scheduled Trading Day，第一個觀察期完之前唔會 Call，
+     Commencement 之前收市到 KO 價唔構成 Memory Event。冇填
+     Commencement 先退而用 Trade Date 做掃描起點（判定觸發嗰陣
+     仍會要求有 Commencement）。 */
+  if (t.callCommencementDate && (!t.tradeDate || t.callCommencementDate > t.tradeDate))
+    return t.callCommencementDate;
+  return t.tradeDate || t.callCommencementDate || null;
 }
-/* 每隻標的首次收市 ≥ KO 價嘅日子：歷史掃描同已存標記取較早者。
-   掃描範圍係 Call Commencement（冇就 Trade Date）至 Expiry 之前
-   （Call Date 唔包括 Expiry Date 本身，跟 termsheet）。 */
+function koHitDateInWindow(t, date) {
+  if (!date) return false;
+  var start = koScanStartOf(t);
+  if (start && date < start) return false;
+  if (t.maturityDate && date >= t.maturityDate) return false;
+  return true;
+}
+/* 每隻標的首次收市 ≥ KO 價嘅日子：歷史掃描同已存標記取較早者，
+   但兩者都只計 Call Commencement（冇就 Trade Date）至 Expiry
+   之前（Call Date 唔包括 Expiry Date 本身，跟 termsheet）；
+   已存標記日期早過 Commencement 嘅一律唔計，唔可以俾佢
+   拖早觸發日去第一個觀察期未完之前。 */
 function firstKoHitDateOf(t, u) {
   var call = callPriceOf(t, u);
-  var best = u.koHit && u.koHitDate ? u.koHitDate : null;
+  var best = u.koHit && koHitDateInWindow(t, u.koHitDate) ? u.koHitDate : null;
   if (call != null && call > 0) {
     var start = koScanStartOf(t);
     var bars = historyBarsOf(u);
     for (var i = 0; i < bars.length; i++) {
-      if (bars[i].date >= start && (!t.maturityDate || bars[i].date < t.maturityDate) &&
+      if ((!start || bars[i].date >= start) && (!t.maturityDate || bars[i].date < t.maturityDate) &&
           bars[i].close >= call - 1e-9) {
         if (!best || bars[i].date < best) best = bars[i].date;
         break;
@@ -779,7 +816,9 @@ function firstKoHitDateOf(t, u) {
   }
   return best;
 }
-function hasKoHitOf(t, u) { return !!u.koHit || firstKoHitDateOf(t, u) != null; }
+function hasKoHitOf(t, u) {
+  return firstKoHitDateOf(t, u) != null || (!!u.koHit && !u.koHitDate);
+}
 /* 自動填入嘅 Issue price 來源日期應該係 Trade Date 當日或之前最近
    交易日（14 日內）。Trade Date 改咗（之前打錯）之後來源日期對唔上，
    即係期初價係用舊 Trade Date 填嘅，要清走重新拉新 Trade Date
@@ -876,10 +915,17 @@ function koEvaluation(t, today) {
     /* 以全段歷史首次到 KO 日為準（firstKoHitDateOf），全部 memorised
        嗰日（最遲嗰隻嘅首次日）就係觸發／Call 日；唔需要最新價齊全。 */
     var hitDates = t.basket.map(function (u) { return firstKoHitDateOf(t, u); });
-    var pending = t.basket.filter(function (u, i) { return !hitDates[i] && !u.koHit; });
+    /* 只有 Commencement 之前到過 KO 嘅標的唔算 memorised，仍屬
+       pending；人手剔咗曾到 KO 但冇日期嘅先當已 memorised。 */
+    var pending = t.basket.filter(function (u, i) {
+      return !hitDates[i] && !(u.koHit && !u.koHitDate);
+    });
     if (pending.length > 0)
       return done({ reason: "Memory Daily：仲有 " + pending.map(function (u) { return u.code; }).join("、") + " 未曾到過 KO 障礙 " + fmtRate(barrier) });
     var td = hitDates.reduce(function (m, d) { return d && (m === null || d > m) ? d : m; }, null);
+    if (td && td < t.callCommencementDate)
+      return done({ reason: "Memory Daily：到 KO 嘅日子（" + td + "）早過 Call Commencement（" +
+        t.callCommencementDate + "），第一個觀察期未完之前唔會 Call，唔算提早贖回" });
     if (td && t.maturityDate && td >= t.maturityDate)
       return done({ reason: "Memory Daily：全部到 KO 嘅日子（" + td + "）唔早過 Expiry Date，唔算提早贖回" });
     return done({ triggered: true, triggerDate: td, reason: "已觸發提早贖回（Memory Daily）：每隻標的都曾經到過 KO 障礙 " + fmtRate(barrier) });
@@ -900,6 +946,9 @@ function koEvaluation(t, today) {
   }
   if (!perfs.every(function (p) { return p >= barrier; }))
     return done({ reason: "未觸發 KO（Daily）：Worst Performer " + (worst ? fmtRate(worst.perf) : "—") + " 低過 KO 障礙 " + fmtRate(barrier) });
+  if (latestCloseDate && latestCloseDate < t.callCommencementDate)
+    return done({ reason: "最新收市日（" + latestCloseDate + "）早過 Call Commencement（" +
+      t.callCommencementDate + "），第一個觀察期未完之前唔會 Call" });
   return done({ triggered: true, triggerDate: latestCloseDate, reason: "已觸發提早贖回（Daily）：全部標的同日收市價 ≥ KO 障礙 " + fmtRate(barrier) });
 }
 
@@ -1132,18 +1181,27 @@ function monthlyInterestOf(t) {
   if (t.product === "PBE" || t.couponRate == null || t.notional == null) return null;
   return (t.notional * (t.couponRate / 100)) / 12;
 }
-/* FCN 跟 BNP termsheet 表2 觀察期時間表：共 Tenor 月數期，每期固定
-   派息（每月利息）。期界由 Expiry Date 倒數逐個月計（最後一期結束日
-   = Expiry Date），中間期結束日遇週末順延至下一個星期一；第一期
-   開始日唔調整（termsheet #）。咁先對得返 termsheet：
-   EL87988GKU（11 期、Expiry 2027-06-09）期界 2026-07-09、08-10
-   （08-09 週日順延）、09-09、10-09、11-09、12-09、2027-01-11
-   （01-09 週六順延）…06-09，同表2 一模一樣；EL83921GKU（6 期、
-   Expiry 2026-12-03）期界 06-03、07-03、08-03、09-03、10-05
-   （10-03 週六順延）、11-03、12-03，亦同表2 一致。
-   注意觀察期開始日可以同記錄嘅 Issue Date 唔同（例如 EL87988GKU
-   記錄 Issue 2026-07-02、觀察期由 07-09 起），所以唔可以用
-   Issue Date 逐月推期界，否則期結束日全部錯位。 */
+/* FCN 觀察期時間表跟 termsheet（BNP 表2、GS／UBS／HSBC 同一慣例）：
+   共 Tenor 月數期，每期固定派息（每月利息）。第一期由 Issue Date
+   （不包括）起，每月同日結束，中間期結束日遇週末順延至下一個
+   星期一（下一期開始日 = 順延後嘅結束日，之後期界仍按 Issue
+   Date 每月同日計，唔會逐期漂移）；Call Commencement 就係第一期
+   結束後第一個交易日（結束日係週末／假期就順延）。例：
+   EL87988GKU Issue 2026-07-09，期界 08-10（08-09 週日順延）、
+   09-09、10-09…2027-06-09（= Expiry）；EL83921GKU Issue
+   2026-06-03，期界 07-03、08-03、09-03、10-05（10-03 週六
+   順延）、11-03、12-03（= Expiry），同表2 一致。
+   唔可以由 Expiry Date 倒數推期界：記錄嘅 Expiry 一旦同
+   Issue + Tenor 月數唔一致（例如 EL86460GKU Issue 2026-06-18、
+   11 期，時間表最後一期應結束 2027-05-18，但記錄 Expiry 係
+   2027-05-28，Settlement 2027-05-21 反而對得返 05-18），
+   倒數會令全部期界錯位十日，Call 咗都顯示「已完成 0 期」。
+   所以期界以 Issue Date 錨定；Issue 缺失、或者推算嘅第一期
+   結束日同 Call Commencement 差超過 6 日（正常週末／假期順延
+   最多約 5 日，即係其中一個日期入錯）就改以 Call Commencement
+   校準（第一期結束 = Commencement，開始日 = 之前一個月）。
+   最後一期結束日正常 = Expiry（差 7 日內用 Expiry，包週末
+   順延）；差得遠就跟時間表，卡上會提示核對 Expiry。 */
 function rollForwardWeekendISO(iso) {
   var d = iso;
   while ([0, 6].indexOf(new Date(d + "T00:00:00").getDay()) >= 0) d = addDaysISO(d, 1);
@@ -1152,12 +1210,32 @@ function rollForwardWeekendISO(iso) {
 function observationBoundariesOf(t) {
   var months = tenorMonthsOf(t);
   if (!t.maturityDate || months == null || months < 1) return null;
-  var bounds = [];
-  for (var i = 0; i <= months; i++) {
-    var d = addMonthsClampedISO(t.maturityDate, i - months);
-    if (i > 0 && i < months) d = rollForwardWeekendISO(d);
+  var anchor = t.issueDate || null;
+  if (t.callCommencementDate) {
+    var expectedFirstEnd = anchor
+      ? rollForwardWeekendISO(addMonthsClampedISO(anchor, 1)) : null;
+    if (!expectedFirstEnd ||
+        Math.abs(daysBetweenISO(expectedFirstEnd, t.callCommencementDate)) > 6)
+      anchor = addMonthsClampedISO(t.callCommencementDate, -1);
+  }
+  if (!anchor) {
+    /* Issue 同 Commencement 都冇，先退而由 Expiry 倒數 */
+    var back = [];
+    for (var j = 0; j <= months; j++) {
+      var bd = addMonthsClampedISO(t.maturityDate, j - months);
+      if (j > 0 && j < months) bd = rollForwardWeekendISO(bd);
+      back.push(bd);
+    }
+    return back;
+  }
+  var bounds = [anchor];
+  for (var i = 1; i <= months; i++) {
+    var d = addMonthsClampedISO(anchor, i);
+    if (i < months) d = rollForwardWeekendISO(d);
     bounds.push(d);
   }
+  if (Math.abs(daysBetweenISO(bounds[months], t.maturityDate)) <= 7)
+    bounds[months] = t.maturityDate;
   return bounds;
 }
 /* 交易日曆：收息只計算股市有開嘅日子（Scheduled Trading Days）。
@@ -1742,7 +1820,10 @@ function tradeCard(t, today) {
     if (!(p > 0)) return init == null ? "<td>待更新</td>" : "<td>—</td>";
     var pct = close != null ? (close / p) * 100 : null;
     var hitDate = t.product !== "PBE" ? firstKoHitDateOf(t, u) : null;
-    var hitKo = (!!u.koHit || !!hitDate) && t.product !== "PBE";
+    /* 只計 Call Commencement 之後嘅到價；Commencement 之前到過
+       唔顯示「曾到 KO」，人手剔咗但冇日期嘅要 Commencement 後先顯示 */
+    var hitKo = t.product !== "PBE" && (!!hitDate ||
+      (!!u.koHit && !u.koHitDate && (!t.callCommencementDate || today >= t.callCommencementDate)));
     var cls = hitKo ? ' class="num up"' : ' class="num"';
     return "<td" + cls + "><b>" + fmtPrice(p) + "</b>" +
       (pct != null && isFinite(pct) ? "<span class='sub'>收市 " + pct.toFixed(2) + "%</span>" : "") +
@@ -1812,13 +1893,24 @@ function tradeCard(t, today) {
       (comp.info[1] ? "<br>" + esc(comp.info[1]) : "") + (comp.info[2] ? "<br>" + esc(comp.info[2]) : "") + "</p>"
     : '<p class="reason">Comparable Products Flag：未能識別（此組合不在 Excel 對照表 E01–E31 之內）</p>';
 
+  /* Expiry 同觀察期時間表差得遠（>7 日）：期界跟 Issue Date／
+     Call Commencement 錨定，Expiry 疑似入錯，提示核對 termsheet */
+  var schedWarn = "";
+  if (t.product !== "PBE" && t.maturityDate) {
+    var boundsW = observationBoundariesOf(t);
+    if (boundsW && Math.abs(daysBetweenISO(boundsW[boundsW.length - 1], t.maturityDate)) > 7)
+      schedWarn = '<p class="reason">注意：Expiry Date（' + t.maturityDate +
+        '）同觀察期時間表唔一致——按 Issue Date／Call Commencement 推算，最後一期結束 ' +
+        boundsW[boundsW.length - 1] + '，累計票息跟時間表計。請核對 termsheet 嘅 Expiry Date。</p>';
+  }
+
   var actions = '<div class="card-actions">' +
     '<button class="btn sm" data-action="edit-trade" data-id="' + t.id + '">編輯</button>' +
     '<button class="btn sm" data-action="update-price" data-id="' + t.id + '">更新收市價</button>' +
     '<button class="btn sm danger" data-action="delete-trade" data-id="' + t.id + '">刪除</button></div>';
 
   return '<article class="card" id="card-' + t.id + '">' + head + deliveredLine + table + dates + figs + pbe +
-    flagHtml + '<p class="reason">' + esc(life.reason) + "</p>" +
+    flagHtml + schedWarn + '<p class="reason">' + esc(life.reason) + "</p>" +
     (t.notes ? '<p class="reason">備註：' + esc(t.notes) + "</p>" : "") + actions + "</article>";
 }
 
@@ -2121,13 +2213,16 @@ function saveTrade() {
       else pendingInitial++;
     }
   });
-  /* auto koHit memory: latest close at/above KO price marks the hit */
+  /* auto koHit memory: latest close at/above KO price marks the hit,
+     但只計 Call Commencement 之後嘅收市（第一期未完唔算數） */
   sanitizeTradePrices(d);
   d.basket.forEach(function (u) {
     var call = callPriceOf(d, u);
-    if (call != null && call > 0 && posPrice(u.closePrice) != null && u.closePrice >= call && !u.koHit) {
+    var hitDay = u.closeDate || todayISO();
+    if (call != null && call > 0 && posPrice(u.closePrice) != null && u.closePrice >= call &&
+        !u.koHit && koHitDateInWindow(d, hitDay)) {
       u.koHit = true;
-      if (!u.koHitDate) u.koHitDate = u.closeDate || todayISO();
+      if (!u.koHitDate) u.koHitDate = hitDay;
     }
   });
   if (editingId) {
@@ -2188,9 +2283,11 @@ function savePrice() {
       u.initialPriceAuto = false;
     }
     var call = callPriceOf(t, u);
-    if (call != null && call > 0 && posPrice(u.closePrice) != null && u.closePrice >= call && !u.koHit) {
+    var hitDay = u.closeDate || todayISO();
+    if (call != null && call > 0 && posPrice(u.closePrice) != null && u.closePrice >= call &&
+        !u.koHit && koHitDateInWindow(t, hitDay)) {
       u.koHit = true;
-      if (!u.koHitDate) u.koHitDate = u.closeDate || todayISO();
+      if (!u.koHitDate) u.koHitDate = hitDay;
     }
   });
   sanitizeTradePrices(t);
