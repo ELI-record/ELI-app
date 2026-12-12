@@ -900,7 +900,7 @@ function koEvaluation(t, today) {
   var base = { barrier: barrier, worst: worst, triggered: false, triggerDate: null };
   function done(extra) { var r = { barrier: barrier, worst: worst, triggered: false, triggerDate: null, reason: "" }; for (var k in extra) r[k] = extra[k]; return r; }
   if (t.product === "PBE") {
-    if (barrier == null) return done({ reason: "PBE 未設定 Call Barrier" });
+    if (barrier == null) return done({ reason: "PBE 無 Call Barrier（到期結算，睇 Coupon Barrier 同接貨價）" });
     var perfsB = t.basket.map(perfOf);
     if (perfsB.some(function (p) { return p == null; })) return done({ reason: "未有齊所有標的收市價，未能判定" });
     if (perfsB.every(function (p) { return p >= barrier; })) {
@@ -1855,11 +1855,18 @@ function tradeCard(t, today) {
   var dates = '<div class="kv">' +
     dateRow("Trade Date", t.tradeDate, null, false) +
     dateRow("Issue Date", t.issueDate, null, false) +
-    dateRow(t.product === "PBE" ? "Call Date" : "Call Date（Commencement）", t.product === "PBE" ? null : t.callCommencementDate, null, false) +
+    (t.product === "PBE"
+      ? "<div><span>贖回安排</span>" +
+        (posPrice(t.callBarrier) != null ? "Call Barrier " + fmtRate(t.callBarrier)
+          : "到期結算（無自動贖回）") + "</div>"
+      : dateRow("Call Date（Commencement）", t.callCommencementDate, null, false)) +
     dateRow("Expiry Date", t.maturityDate, today, true) +
     dateRow("Settlement Date", t.settlementDate, today, true) +
     "<div><span>KO / Barrier 類型</span>" +
-      (t.product === "PBE" ? "Call Barrier " + fmtRate(t.callBarrier) : esc(KO_LABELS[t.koType] || "—") + " · KO " + fmtRate(t.koLevel)) +
+      (t.product === "PBE"
+        ? "Coupon Barrier " + fmtRate(t.couponBarrier) +
+          (posPrice(t.callBarrier) != null ? " · Call Barrier " + fmtRate(t.callBarrier) : " · 無 Call Barrier")
+        : esc(KO_LABELS[t.koType] || "—") + " · KO " + fmtRate(t.koLevel)) +
       " / " + (ki ? esc(t.kiType) + " " + fmtRate(t.kiLevel) : "無 KI") + "</div>" +
     "</div>";
 
@@ -1868,7 +1875,9 @@ function tradeCard(t, today) {
   var figs = '<div class="kv">' +
     "<div><span>Tenor（自動計）</span>" + (tenor ? fmtTenor(tenor) + (tenor.startIsFallback ? "（由 Trade Date 起計）" : "") : "—") + "</div>" +
     "<div><span>" + (t.product === "PBE" ? "Flat Coupon 下限票息率" : "票息率 Coupon") + "</span>" + fmtRate(t.couponRate) +
-      (t.couponRate != null ? "（每月 " + (t.couponRate / 12).toFixed(2) + "%）" : "") + "</div>" +
+      (t.couponRate != null
+        ? (t.product === "PBE" ? "（全期下限）" : "（每月 " + (t.couponRate / 12).toFixed(2) + "%）")
+        : "") + "</div>" +
     "<div><span>本金 Principal</span>" + (t.notional == null ? "待補金額" : fmtMoneyCcy(t.currency, t.notional)) + "</div>" +
     "<div><span>每月利息 Monthly Interest</span>" + (mi == null ? "N/A" : fmtMoneyCcy(t.currency, mi)) + "</div>" +
     "<div><span>總回報 Total Return" + (acc && acc.callDate ? "（實際收到，至 Call 日 " + acc.callDate + "）" : "") + "</span>" +
@@ -1994,7 +2003,12 @@ function openForm(draft) {
     fSelect("f-product", "產品 Product", options(PRODUCTS, draft.product)) +
     fSelect("f-ccy", "貨幣 CCY（只有 CNH，冇 CNY）", options(CURRENCIES, draft.currency)) +
     fInput("f-notional", "金額 Amount（可留空＝待補金額）", draft.notional == null ? "" : Number(draft.notional).toLocaleString("en-HK"), 'inputmode="numeric"') +
-    fInput("f-coupon", "Coupon / Flat Coupon %（自動向上調整至 0.12 嘅倍數，10 → 10.08）", normalizeCoupon(draft.couponRate), 'inputmode="decimal"') +
+    /* PBE 下限票息率係全期下限（例 13.87%），唔係 FCN 每月派息
+       年率，唔做 0.12 向上調整，唔好改咗 termsheet 個數 */
+    fInput("f-coupon", isPbe
+      ? "Flat Coupon / 下限票息率 %（全期下限，唔做 0.12 調整）"
+      : "Coupon %（自動向上調整至 0.12 嘅倍數，10 → 10.08）",
+      isPbe ? draft.couponRate : normalizeCoupon(draft.couponRate), 'inputmode="decimal"') +
     fInput("f-fee", "Fee %（百分比，唔係 bp）", draft.feeRate, 'inputmode="decimal"') +
     fSelect("f-status", "事件記錄（俾 Lifecycle 自動識別用）", STATUSES.map(function (s) {
       return '<option value="' + s.v + '"' + (s.v === draft.status ? " selected" : "") + ">" + s.label + "</option>";
@@ -2125,7 +2139,10 @@ function readFormDraft() {
     id: editingId, clientName: str("f-client"), rmName: str("f-rm"),
     issuer: str("f-issuer"), issuerCode: str("f-issuercode") || null,
     product: str("f-product"), currency: str("f-ccy") === "CNY" ? "CNH" : str("f-ccy"),
-    notional: num("f-notional"), couponRate: normalizeCoupon(num("f-coupon")), feeRate: num("f-fee"),
+    notional: num("f-notional"),
+    /* PBE 下限票息率原值保留；FCN 先做 0.12 向上調整 */
+    couponRate: str("f-product") === "PBE" ? num("f-coupon") : normalizeCoupon(num("f-coupon")),
+    feeRate: num("f-fee"),
     feeUnit: "%", status: str("f-status"),
     tradeDate: dateVal("f-tradedate") || todayISO(), issueDate: dateVal("f-issuedate"),
     callCommencementDate: dateVal("f-callcomm"),
@@ -2178,16 +2195,26 @@ function refreshFormPreviews() {
   var fg = document.getElementById("figPreview");
   if (fg) {
     var lines = d.basket.filter(function (u) { return u.code; }).map(function (u) {
-      var call = callPriceOf(d, u), strike = strikePriceOf(d, u), eki = ekiPriceOf(d, u);
-      return esc(u.code) + "：Call " + fmtPrice(call) + " · 接貨 " + fmtPrice(strike) +
+      var strike = strikePriceOf(d, u), eki = ekiPriceOf(d, u);
+      /* PBE（BEN）冇 Call 價，顯示 Coupon Barrier 價 */
+      var barrierPrice = d.product === "PBE"
+        ? (posPrice(u.initialPrice) != null && posPrice(d.couponBarrier) != null
+            ? (u.initialPrice * d.couponBarrier) / 100 : null)
+        : callPriceOf(d, u);
+      return esc(u.code) + "：" + (d.product === "PBE" ? "Coupon Barrier " : "Call ") +
+        fmtPrice(barrierPrice) + " · 接貨 " + fmtPrice(strike) +
         (eki != null ? " · EKI " + fmtPrice(eki) : " · 無 KI");
     });
     var mi = monthlyInterestOf(d), tr = totalReturnOf(d);
     fg.innerHTML = "<b>每隻股票嘅衍生價（按上面水平自動計）</b><br>" +
       (lines.length ? lines.join("<br>") : "填好股票代號同意初價之後顯示。") +
       "<br>每月利息：" + (mi == null ? "N/A" : fmtMoneyCcy(d.currency, mi)) + " · 總回報：" + (tr == null ? "—" : fmtMoneyCcy(d.currency, tr)) +
-      (d.couponRate != null ? "<br>Coupon " + fmtRate(d.couponRate) + "（每月 " + (d.couponRate / 12).toFixed(2) +
-        "%；入任何數都會自動向上調整至 0.12 嘅倍數，例如 10 → 10.08%）" : "");
+      (d.couponRate != null
+        ? (d.product === "PBE"
+            ? "<br>下限票息率 " + fmtRate(d.couponRate) + "（全期下限，唔做 0.12 調整）"
+            : "<br>Coupon " + fmtRate(d.couponRate) + "（每月 " + (d.couponRate / 12).toFixed(2) +
+              "%；入任何數都會自動向上調整至 0.12 嘅倍數，例如 10 → 10.08%）")
+        : "");
   }
 }
 function saveTrade() {
@@ -2196,7 +2223,7 @@ function saveTrade() {
   if (d.basket.length === 0 || !d.basket[0].code) { toast("請填至少一隻相關股票代號。", true); return; }
   if (d.basket.some(function (u) { return !u.code; })) { toast("每隻股票都要填代號，唔要嘅請移除。", true); return; }
   if (d.notional != null && d.notional <= 0) { toast("金額要大過 0，或者留空做待補金額。", true); return; }
-  d.couponRate = normalizeCoupon(d.couponRate);
+  if (d.product !== "PBE") d.couponRate = normalizeCoupon(d.couponRate);
   /* Trade Date 改咗（或者之前已儲存嘅來源日期同 Trade Date 對唔上）：
      自動填入嘅 Issue price 清走，用新 Trade Date 重新補回（先用已存
      歷史即刻補，補唔到就標待更新等自動更新拉取）；人手輸入嘅唔郁。
@@ -3139,11 +3166,13 @@ function readFile(input, cb) {
    用戶上載 final termsheet PDF，喺裝置本機用 pdf.js 抽文字解析
    （唔上傳去任何伺服器），填入新增記錄表單俾用戶檢查同補基本
    資料（客戶、RM、金額／張數、Fee），確認先儲存，唔會自動儲存。
-   支援 BNP、GS、UBS、HSBC 格式（中英版，全部 FCN 樣本校準；
+   支援 BNP、GS、UBS、HSBC 格式（中英版，FCN 四間樣本校準；
    HSBC 同一份先英後中，以先抽到完整欄位為準、籃子去重）。
-   PBE 暫時冇樣本，認到就用通用欄位抽取，唔肯定嘅欄位列明
-   俾用戶手填確認，唔會當 FCN 硬填；抽唔到嘅欄位留空並列明，
-   唔會估。 */
+   PBE 以 GS（中英版）同 BNP（中英版）BEN 樣本校準：到期結算、
+   無自動贖回／Call Barrier／觀察期，表1 有行使價同票息定界價，
+   票息係下限票息率（全期下限）。其他 PBE 格式用通用欄位抽取，
+   唔肯定嘅欄位列明俾用戶手填確認，唔會當 FCN 硬填；抽唔到
+   嘅欄位留空並列明，唔會估。 */
 var PDFJS_CDN = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
 var pdfJsPromise = null;
 function loadPdfJs() {
@@ -3310,9 +3339,10 @@ function tsChineseNumeral(s) {
 function parseTermsheetText(rawText) {
   var text = String(rawText || "").replace(/\r/g, "");
   var flat = text.replace(/[ \t]+/g, " ");
-  /* pdf.js 分行會將數字拆開（例：2027 年 1／1 月、83.3／2%），接返；
+  /* pdf.js 分行會將數字拆開（例：2027 年 1／1 月、83.3／2%、
+     BNP PBE 中文版「初始現貨價的 9／9.00%」），接返；
      GS 英文版「Knock - in」加咗空格，統一返。 */
-  flat = flat.replace(/(\d)\s*\n\s*(\d)(?=\s*(?:月|日|%))/g, "$1$2")
+  flat = flat.replace(/(\d)\s*\n\s*(\d)(?=(?:\.\d+)?\s*(?:月|日|%))/g, "$1$2")
     .replace(/(\d\.\d+)\s*\n\s*(\d)/g, "$1$2");
   flat = flat.replace(/(Knock|Kick)\s+-\s+in/gi, "$1-in")
     .replace(/At\s+-\s+Expiry/gi, "At-Expiry");
@@ -3333,15 +3363,29 @@ function parseTermsheetText(rawText) {
     flat.match(/\b(EL[0-9A-Z]{8})\b/);
   p.issuerCode = m ? m[1].toUpperCase() : null;
   m = flat.match(/(?:ISIN|國際證券號碼)\s*[:：]?\s*(XS[0-9A-Z]{10})\b/i);
+  if (!m) {
+    /* GS PBE 中文版 pdf.js 分行將 ISIN 排咗喺標籤上一行，標籤後
+       搵唔到就用全份文件唯一嘅 XS 號碼做後備 */
+    var isinAll = flat.match(/\bXS[0-9A-Z]{10}\b/g);
+    if (isinAll && tsDistinct(isinAll).length === 1) m = [null, isinAll[0]];
+  }
   p.isin = m ? m[1].toUpperCase() : null;
   if (!p.issuerCode && p.isin) p.issuerCode = p.isin;
   if (!p.issuerCode) p.missing.push("發行商編號 Issuer Code");
-  /* 產品類型：四間樣本全部 FCN；PBE 冇樣本，認到就用通用抽取，
-     唔肯定嘅欄位列明手填，唔當 FCN 硬填。 */
+  /* 產品類型：FCN 四間樣本；PBE 以 GS／BNP BEN 樣本（中英版）
+     校準——到期結算、無自動贖回，表1 行使價＋票息定界價、
+     下限票息率。認唔到 BEN 結構嘅 PBE 用通用抽取，唔肯定嘅
+     欄位列明手填，唔當 FCN 硬填。 */
   if (/Potential Bonus|Bonus Enhancement|紅利增強|\bPBE\b/.test(flat)) {
     p.product = "PBE";
-    p.notes.push("呢份係 PBE（暫時冇樣本校準），只用通用欄位抽取；" +
-      "Coupon Barrier／Call Barrier／Flat Coupon 請逐項核對，抽唔到嘅要手填。");
+    p.pbeBen = /Floor Coupon Rate|下限票息率|Coupon Barrier Price|票息定界價/.test(flat);
+    if (p.pbeBen)
+      p.notes.push("呢份係 PBE（BEN 結構）：到期先結算，termsheet 冇自動贖回／" +
+        "Call Barrier／觀察期，嗰啲欄位留空唔使填；Coupon Barrier（票息定界價）" +
+        "同下限票息率請逐項核對。");
+    else
+      p.notes.push("呢份係 PBE（非 GS／BNP BEN 樣本格式），只用通用欄位抽取；" +
+        "Coupon Barrier／Call Barrier／Flat Coupon 請逐項核對，抽唔到嘅要手填。");
   } else if (/Fixed Cash Distribution|固定現金派息|Fixed Potential Cash|Fixed Cash Dividend|固定現金紅利|Daily Cash Dividend|每日現金紅利|Potential Distribution|潛在派息|Fixed Distribution|固定派息/.test(flat)) {
     p.product = "FCN";
   } else {
@@ -3399,11 +3443,14 @@ function parseTermsheetText(rawText) {
   p.callCommencementDate = tsDateAfterLabel(flat,
     ["Call Commencement Date:", "贖回開始日：", "Call Date(s):", "Call Dates:", "贖回日期：",
      "Call Date(s)", "Call Dates", "贖回日期"]);
+  /* PBE（BEN）冇 Call Commencement，唔當缺失；FCN 先要求齊 */
   [["Trade Date", p.tradeDate], ["Issue Date", p.issueDate],
-   ["Call Commencement", p.callCommencementDate], ["Expiry Date", p.maturityDate],
+   ["Expiry Date", p.maturityDate],
    ["Settlement Date", p.settlementDate]].forEach(function (pair) {
     if (!pair[1]) p.missing.push(pair[0]);
   });
+  if (p.product !== "PBE" && !p.callCommencementDate)
+    p.missing.push("Call Commencement");
   /* KO 類型 */
   if (/Daily Memory|每日記憶型|Memory Call|記憶型贖回/.test(flat)) p.koType = "Memory Daily";
   else if (/Periodic Autocall|定期自動贖回/.test(flat)) p.koType = "Period End";
@@ -3432,6 +3479,49 @@ function parseTermsheetText(rawText) {
   if (distinctKo.length > 1)
     p.notes.push("termsheet 各觀察期 KO % 唔同（" + distinctKo.join("%、") +
       "%），app 只存一個 KO 水平，暫填第一期 " + p.koLevel + "%，請核對。");
+  /* PBE 表1 欄位對應：GS／BNP BEN 表1 每隻股票一行，欄次序係
+     行使價、票息定界價（有 KI 嘅加生效價），百分比按欄交錯出現
+     （Strike、Coupon Barrier、Strike、Coupon Barrier…），唔可以
+     淨係攞第一個當 Strike、第二個唔同值當 KI——Coupon Barrier
+     同 Strike 相同嗰陣（兩份樣本都係）會認錯。按表頭標籤出現
+     次序定欄，再逐欄攞值。FCN 唔行呢段，維持原有抽法。 */
+  var pbeTableCouponBarrier = null, pbeTableKi = null;
+  if (p.product === "PBE" && table1) {
+    var colDefs = [
+      { key: "strike", re: /Exercise Price|行使價/ },
+      { key: "ki", re: /Knock-in Price|Kick-in Price|生效價|觸及生效價/ },
+      { key: "coupon", re: /Coupon Barrier|票息定界價|票息障礙|派息障礙/ }
+    ];
+    var cols = colDefs.map(function (c) {
+      var cm = c.re.exec(table1);
+      return cm ? { key: c.key, i: cm.index } : null;
+    }).filter(Boolean).sort(function (a, b) { return a.i - b.i; });
+    if (cols.length >= 2 && strikePcts.length >= cols.length &&
+        strikePcts.length % cols.length === 0) {
+      var colVals = {};
+      cols.forEach(function (c, ci) {
+        var vals = strikePcts.filter(function (_, vi) {
+          return vi % cols.length === ci;
+        });
+        colVals[c.key] = tsDistinct(vals);
+      });
+      var colLabels = { strike: "Strike %", ki: "KI 水平 %",
+        coupon: "Coupon Barrier %" };
+      cols.forEach(function (c) {
+        if (colVals[c.key].length > 1)
+          p.notes.push("termsheet 各股票 " + colLabels[c.key] + " 唔同（" +
+            colVals[c.key].join("%、") + "%），app 只存一個水平，暫填第一隻 " +
+            colVals[c.key][0] + "%，請核對。");
+      });
+      if (colVals.strike && colVals.strike.length) {
+        p.strikeRatio = colVals.strike[0];
+        p.missing = p.missing.filter(function (x) { return x !== "Strike %"; });
+      }
+      if (colVals.coupon && colVals.coupon.length)
+        pbeTableCouponBarrier = colVals.coupon[0];
+      if (colVals.ki && colVals.ki.length) pbeTableKi = colVals.ki[0];
+    }
+  }
   /* KI：先認「冇 KI」（BNP／UBS／HSBC 樣本），再分到期檢查定每日檢查 */
   if (/No Knock-in|No Kick-in|Knock-in Event\s*[:：]?\s*Not Applicable|Knock-in Feature[^.]{0,40}Not Applicable|Kick-in Feature\s*[:：]?\s*(?:N\/A|Not Applicable)|不設生效|不設觸及生效|生效事件\s*[:：]?\s*不適用|觸及生效機制\s*[:：]?\s*不適用/.test(flat)) {
     p.kiType = "None"; p.kiLevel = null;
@@ -3442,8 +3532,11 @@ function parseTermsheetText(rawText) {
       if (!/At-Expiry Knock-in|At-Expiry Kick-in|屆滿時生效|屆滿時觸及/.test(flat))
         p.notes.push("KI 類型唔肯定，暫填 EKI（到期日檢查），請核對係咪 AKI（每日檢查）。");
     }
-    /* GS 表1 有生效價欄：百分比次序 Strike、KI 交錯，第二個唔同值係 KI */
-    if (/Knock-in Price|生效價/.test(table1) && distinctStrike.length > 1)
+    /* GS 表1 有生效價欄：百分比次序 Strike、KI 交錯，第二個唔同值係 KI；
+       PBE 就用上面表1 欄位對應攞到嘅生效價，唔好將 Coupon Barrier 當 KI */
+    if (pbeTableKi != null) p.kiLevel = pbeTableKi;
+    else if (p.product !== "PBE" && /Knock-in Price|生效價/.test(table1) &&
+        distinctStrike.length > 1)
       p.kiLevel = distinctStrike[1];
     if (p.kiLevel == null)
       p.kiLevel = tsPercentAfterLabels(flat,
@@ -3456,17 +3549,41 @@ function parseTermsheetText(rawText) {
      BNP／GS Fixed Cash Distribution、HSBC Fixed Cash Dividend、
      UBS 附表2 每期 Fixed Distribution Rate。 */
   if (p.product === "PBE") {
-    m = flat.match(/(?:Flat Coupon|Flat Cash Distribution|固定票息)[^%\d]{0,60}?([\d]+(?:\.\d+)?)\s*%/i);
+    /* GS／BNP BEN：下限票息率（Floor Coupon Rate）係全期下限，
+       紅利增強息率取下限同表現票息率較高者，唔係年率、唔乘 12，
+       直接填入 Flat Coupon／下限票息率欄。標籤喺內文提及嗰陣
+       後面冇 %，regex 只會中真正俾數值嗰行。 */
+    m = flat.match(/(?:Floor Coupon Rate|下限票息率)\s*[:：]?\s*([\d]+(?:\.\d+)?)\s*%/);
     if (m) {
       p.couponRate = parseFloat(m[1]);
-      p.notes.push("Flat Coupon 抽到 " + p.couponRate + "%，未乘 12，請核對係年率定全期回報。");
+      p.floorCouponRate = p.couponRate;
+      p.notes.push("下限票息率 " + p.couponRate + "% 係全期下限（到期紅利增強息率" +
+        "取下限同表現票息率較高者），已填入 Flat Coupon／下限票息率欄，唔乘 12。");
+    } else {
+      m = flat.match(/(?:Flat Coupon|Flat Cash Distribution|固定票息)[^%\d]{0,60}?([\d]+(?:\.\d+)?)\s*%/i);
+      if (m) {
+        p.couponRate = parseFloat(m[1]);
+        p.notes.push("Flat Coupon 抽到 " + p.couponRate + "%，未乘 12，請核對係年率定全期回報。");
+      }
     }
-    p.couponBarrier = tsPercentAfterLabels(flat,
-      ["Coupon Barrier:", "Coupon Barrier", "票息障礙：", "派息障礙："]);
+    m = flat.match(/(?:Participation Ratio|參與比率)\s*[:：]?\s*([\d]+(?:\.\d+)?)\s*%/);
+    if (m) {
+      p.participationRatio = parseFloat(m[1]);
+      if (p.participationRatio !== 100)
+        p.notes.push("參與比率 " + p.participationRatio + "%（app 冇欄位存），" +
+          "表現票息率要跟 termsheet 公式乘參與比率，實際回報請手動核對。");
+    }
+    /* Coupon Barrier 以表1 欄位對應為準；標籤後備只認有冒號嘅
+       定義行，唔好俾結算條款內文提及「票息定界價」捉到附近嘅 % */
+    p.couponBarrier = pbeTableCouponBarrier;
+    if (p.couponBarrier == null)
+      p.couponBarrier = tsPercentAfterLabels(flat,
+        ["Coupon Barrier Price:", "Coupon Barrier:", "票息定界價：",
+         "票息障礙：", "派息障礙："]);
     p.callBarrier = tsPercentAfterLabels(flat,
       ["Call Barrier:", "Call Barrier", "贖回障礙："]);
     if (p.couponBarrier == null) p.missing.push("Coupon Barrier %（PBE）");
-    if (p.callBarrier == null) {
+    if (p.callBarrier == null && !p.pbeBen) {
       p.missing.push("Call Barrier %（PBE）");
       if (p.koLevel != null)
         p.notes.push("抽到自動贖回水平 " + p.koLevel + "%，請確認係咪 Call Barrier 再手填。");
@@ -3491,7 +3608,7 @@ function parseTermsheetText(rawText) {
       p.couponRate = Math.round(p.couponPerPeriod * 12 * 100) / 100;
       if (p.product === "PBE")
         p.notes.push("PBE 票息以每期固定派息率 × 12 填入，請核對係咪 Flat Coupon。");
-    } else p.missing.push(p.product === "PBE" ? "Flat Coupon %" : "票息率 Coupon");
+    } else p.missing.push(p.product === "PBE" ? "Flat Coupon %（下限票息率）" : "票息率 Coupon");
   }
   /* 觀察期數 */
   m = flat.match(/to\s+the\s+(\d+)(?:st|nd|rd|th)?\s+(?:Observation|Calculation)\s+Period/);
@@ -3504,7 +3621,8 @@ function parseTermsheetText(rawText) {
     m = table3.match(/(?:^|\n)\s*1\s*-\s*(\d+)\b/);
     if (m) p.observationPeriods = Number(m[1]);
   }
-  if (!p.observationPeriods) p.missing.push("觀察期數");
+  /* PBE（BEN）冇觀察期，唔當缺失；FCN 先要求 */
+  if (!p.observationPeriods && p.product !== "PBE") p.missing.push("觀察期數");
   /* Underlying：代號格式各異——BNP「9988 HK」、GS／UBS 美股
      「AMD.OQ」、HSBC「00981.HK」。期初價喺代號同一行第一個價，
      HSBC 喺下一行、BNP 中文版有時喺上一行。 */
@@ -3558,8 +3676,12 @@ function parseTermsheetText(rawText) {
           var contLine = (tsLines[lineIdx + j] || "").trim();
           if (!contLine || /[:：]/.test(contLine)) break;
           if (/(\d{1,5}\.HK|[A-Z]{1,6}\.OQ|\b\d{1,5}\s+HK\b)/.test(contLine)) break;
-          var frag = cleanNamePart(contLine.split(/[\d(（)）^]/)[0]);
-          if (!frag) continue;
+          /* BNP PBE 表1 名稱續行同「(99.00% of the Initial Spot
+             Price)」同行：續行碎片要截走表頭字眼，唔好將
+             Initial Spot／Price 撈入公司名 */
+          var frag = cleanNamePart(contLine.split(/[\d(（)）^]/)[0]
+            .replace(/\bInitial Spot\b.*$/i, ""));
+          if (!frag || /^(Price|Initial Spot|Spot Price)$/i.test(frag)) continue;
           if (frag.length > 32) break;
           if (/^(的|美元|港元|澳元|歐元|英鎊|日圓|人民幣|納斯達克股票市場|紐約證券交易所|香港交易所)$/.test(frag) ||
               /現貨價|的$/.test(frag)) break;
@@ -3632,8 +3754,17 @@ function handleTermsheetFile(file) {
     var parsedBits = [];
     if (p.issuerCode) parsedBits.push(p.issuerCode);
     if (p.isin && p.isin !== p.issuerCode) parsedBits.push("ISIN " + p.isin);
+    if (p.product) parsedBits.push(p.product);
     if (p.koLevel != null && p.product !== "PBE") parsedBits.push("KO " + p.koLevel + "%");
     if (p.strikeRatio != null) parsedBits.push("Strike " + p.strikeRatio + "%");
+    if (p.product === "PBE" && p.couponBarrier != null)
+      parsedBits.push("Coupon Barrier " + p.couponBarrier + "%");
+    if (p.product === "PBE" && p.callBarrier != null)
+      parsedBits.push("Call Barrier " + p.callBarrier + "%");
+    if (p.floorCouponRate != null)
+      parsedBits.push("下限票息率 " + p.floorCouponRate + "%（全期）");
+    if (p.participationRatio != null)
+      parsedBits.push("參與比率 " + p.participationRatio + "%");
     if (p.kiType && p.kiType !== "None" && p.kiLevel != null)
       parsedBits.push(p.kiType + " " + p.kiLevel + "%");
     if (p.basket.length) parsedBits.push(p.basket.map(function (u) { return u.code; }).join("、"));
@@ -4319,6 +4450,9 @@ document.addEventListener("input", function (e) {
 function adjustCouponField() {
   var el = document.getElementById("f-coupon");
   if (!el) return;
+  /* PBE 下限票息率唔調整（全期下限，唔係每月派息年率） */
+  var prodEl = document.getElementById("f-product");
+  if (prodEl && prodEl.value === "PBE") return;
   var v = num("f-coupon");
   if (v == null) return;
   var adj = normalizeCoupon(v);
