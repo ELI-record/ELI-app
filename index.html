@@ -450,6 +450,10 @@
       }
       .forgot-box.on { display: block; }
       .forgot-box .hint-text { font-weight: 700; overflow-wrap: anywhere; }
+      .lock-divider { display: flex; align-items: center; gap: 10px; margin: 16px 0 2px;
+        color: var(--dim); font-size: 12.5px; }
+      .lock-divider::before, .lock-divider::after {
+        content: ""; flex: 1; border-top: 1px solid var(--border); }
     </style>
   </head>
   <body class="locked">
@@ -564,11 +568,18 @@
 
       <section class="panel" id="security" aria-label="安全設定">
         <h2>安全設定</h2>
-        <p class="small dim" style="margin-top:0">記錄喺本機以 app 密碼加密儲存，每次開 app 要入密碼；去背景超過 5 分鐘返嚟亦要重新入密碼。唔記得密碼就救唔返本機記錄（只可以清除重來，或者匯入之前嘅備份），請記好密碼並定期匯出加密備份。</p>
+        <p class="small dim" style="margin-top:0">記錄喺本機以 app 密碼加密儲存，每次開 app 要入密碼，或者用已開啟嘅 Face ID／Touch ID 解鎖；去背景超過 5 分鐘返嚟亦要重新解鎖。密碼仍然係主鑰同後備：唔記得密碼就救唔返本機記錄（只可以清除重來，或者匯入之前嘅備份），請記好密碼並定期匯出加密備份。</p>
         <div class="fileline">
           <button class="btn" data-action="change-password">更改密碼／密碼提示</button>
           <button class="btn" data-action="lock-now">立即鎖定</button>
         </div>
+        <h3 style="margin-top:16px">Face ID／Touch ID 解鎖</h3>
+        <p class="small dim" id="bioStatus" style="margin-top:0">檢查緊呢部裝置係咪支援生物認證解鎖…</p>
+        <div class="fileline">
+          <button class="btn goldbtn" id="bioEnableBtn" data-action="bio-enable">開啟 Face ID／Touch ID 解鎖</button>
+          <button class="btn" id="bioDisableBtn" data-action="bio-disable" style="display:none">關閉生物認證解鎖</button>
+        </div>
+        <p class="small dim">開啟嗰陣要入一次 app 密碼確認，之後鎖定畫面可以用 Face ID／Touch ID 解鎖；取消或者認證失敗，隨時入返密碼。生物認證憑證綁定你開啟嗰個網址，換裝置或者換網址（例如由 Muse 嵌入版轉去主畫面 app）要喺嗰邊重新開啟。如果裝置或瀏覽器唔支援安全嘅 WebAuthn PRF 金鑰包裝，app 唔會降低保安硬開，會維持密碼解鎖並清楚話你知。</p>
       </section>
 
       <footer class="page-foot">
@@ -629,7 +640,10 @@ var LOCK_AFTER_HIDDEN_MS = 5 * 60 * 1000;
 var vault = {
   unlocked: false, mode: "setup", key: null, salt: null,
   iterations: PBKDF2_ITERATIONS, hint: "", legacyCount: 0,
-  hiddenAt: 0, writeQueue: Promise.resolve(), pendingEnvelope: null
+  hiddenAt: 0, writeQueue: Promise.resolve(), pendingEnvelope: null,
+  /* version 3：key 係隨機資料金鑰（DEK），分別俾密碼衍生金鑰同
+     WebAuthn PRF 衍生金鑰包裝存放；version 2（舊版）key 直接由密碼衍生。 */
+  version: 2, passwordWrap: null, biometricWrap: null
 };
 /* ---- WebCrypto helpers（AES-GCM＋PBKDF2，隨機 salt/IV）---- */
 function bytesToB64(bytes) {
@@ -688,9 +702,82 @@ function isEncryptedEnvelope(obj) {
     obj.salt && obj.iv && obj.data &&
     (obj.format === "eli-encrypted-backup-v1" || obj.format === "eli-encrypted-vault-v1"));
 }
+/* ---- 金鑰包裝（密碼／生物認證共用同一把隨機資料金鑰 DEK）----
+   DEK 本身唔會明文儲存：密碼路徑用 PBKDF2 衍生嘅 KEK 包裝，
+   生物認證路徑用 WebAuthn PRF 輸出經 HKDF 衍生嘅 KEK 包裝。
+   咁改密碼只需要重新包裝密碼嗰份，Face ID／Touch ID 嗰份不受影響。 */
+function deriveKek(password, saltBytes, iterations) {
+  var subtle = cryptoSubtle();
+  return subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"])
+    .then(function (base) {
+      return subtle.deriveKey(
+        { name: "PBKDF2", salt: saltBytes, iterations: iterations, hash: "SHA-256" },
+        base, { name: "AES-GCM", length: 256 }, false, ["wrapKey", "unwrapKey"]);
+    });
+}
+function generateDek() {
+  return cryptoSubtle().generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
+}
+function wrapDek(kek, dek) {
+  var iv = crypto.getRandomValues(new Uint8Array(12));
+  return cryptoSubtle().wrapKey("raw", dek, kek, { name: "AES-GCM", iv: iv })
+    .then(function (buf) {
+      return { iv: bytesToB64(iv), data: bytesToB64(new Uint8Array(buf)) };
+    });
+}
+function unwrapDek(kek, wrap) {
+  return cryptoSubtle().unwrapKey("raw", b64ToBytes(wrap.data), kek,
+    { name: "AES-GCM", iv: b64ToBytes(wrap.iv) },
+    { name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
+}
+function prfKek(prfOutput, prfSaltBytes) {
+  var subtle = cryptoSubtle();
+  return subtle.importKey("raw", prfOutput, "HKDF", false, ["deriveKey"])
+    .then(function (base) {
+      return subtle.deriveKey(
+        { name: "HKDF", hash: "SHA-256", salt: prfSaltBytes,
+          info: new TextEncoder().encode("ELI biometric wrap v1") },
+        base, { name: "AES-GCM", length: 256 }, false, ["wrapKey", "unwrapKey"]);
+    });
+}
+function bytesToB64Url(bytes) {
+  return bytesToB64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function b64UrlToBytes(text) {
+  var b64 = String(text || "").replace(/-/g, "+").replace(/_/g, "/");
+  while (b64.length % 4) b64 += "=";
+  return b64ToBytes(b64);
+}
 function decryptEnvelopeToText(env, password) {
+  if (env && env.version === 3 && env.wrap && env.wrap.password) {
+    return deriveKek(password, b64ToBytes(env.salt), Number(env.iterations) || PBKDF2_ITERATIONS)
+      .then(function (kek) { return unwrapDek(kek, env.wrap.password); })
+      .then(function (dek) { return decryptWithKey(dek, env.iv, env.data); });
+  }
   return deriveKey(password, b64ToBytes(env.salt), Number(env.iterations) || PBKDF2_ITERATIONS)
     .then(function (key) { return decryptWithKey(key, env.iv, env.data); });
+}
+/* 用密碼開本機 vault，回傳明文同之後寫入要用嘅金鑰狀態（v2／v3 都得） */
+function unlockEnvelopeWithPassword(env, password) {
+  var iterations = Number(env.iterations) || PBKDF2_ITERATIONS;
+  var salt = b64ToBytes(env.salt);
+  if (env.version === 3 && env.wrap && env.wrap.password) {
+    return deriveKek(password, salt, iterations)
+      .then(function (kek) { return unwrapDek(kek, env.wrap.password); })
+      .then(function (dek) {
+        return decryptWithKey(dek, env.iv, env.data).then(function (plain) {
+          return { plain: plain, key: dek, salt: salt, iterations: iterations,
+            version: 3, passwordWrap: env.wrap.password,
+            biometricWrap: env.wrap.biometric || null };
+        });
+      });
+  }
+  return deriveKey(password, salt, iterations).then(function (key) {
+    return decryptWithKey(key, env.iv, env.data).then(function (plain) {
+      return { plain: plain, key: key, salt: salt, iterations: iterations,
+        version: 2, passwordWrap: null, biometricWrap: null };
+    });
+  });
 }
 function readRawStorage() {
   return storageOK ? localStorage.getItem(LS_KEY) : memStore;
@@ -716,13 +803,21 @@ function persistInternal(quiet) {
   if (!vault.unlocked || !vault.key) return Promise.resolve(false);
   var snapshot = JSON.stringify(trades);
   var key = vault.key, salt = vault.salt, iterations = vault.iterations;
+  var version = vault.version, passwordWrap = vault.passwordWrap;
+  var biometricWrap = vault.biometricWrap;
   vault.writeQueue = vault.writeQueue.then(function () {
     return encryptWithKey(key, snapshot).then(function (enc) {
-      writeRawStorage(JSON.stringify({
-        app: "ELI 記錄", format: "eli-encrypted-vault-v1", encrypted: true, version: 2,
+      var envelope = {
+        app: "ELI 記錄", format: "eli-encrypted-vault-v1", encrypted: true,
+        version: version === 3 && passwordWrap ? 3 : 2,
         kdf: "PBKDF2", hash: "SHA-256", iterations: iterations,
         salt: bytesToB64(salt), iv: enc.iv, data: enc.data
-      }));
+      };
+      if (envelope.version === 3) {
+        envelope.wrap = { password: passwordWrap };
+        if (biometricWrap) envelope.wrap.biometric = biometricWrap;
+      }
+      writeRawStorage(JSON.stringify(envelope));
       if (!storageOK && !quiet)
         toast("呢個瀏覽器環境用唔到裝置儲存，記錄只會暫存到你閂頁為止，請即刻匯出加密 JSON 備份。", true);
       return true;
@@ -4682,7 +4777,7 @@ function showLock() {
       '<label class="f"><span>密碼提示（可選）</span>' +
       '<input type="text" id="lock-hint" maxlength="100" autocomplete="off" placeholder="例如：一句得自己明嘅提示" /></label>' +
       '<p class="hint-warn small">' + HINT_WARN + "</p>" +
-      '<p class="small dim">唔記得密碼就救唔返本機記錄（冇得重設，只可以清除全部資料重來，或者匯入之前嘅備份）。請記好密碼，並定期匯出加密備份。</p>' +
+      '<p class="small dim">唔記得密碼就救唔返本機記錄（冇得重設，只可以清除全部資料重來，或者匯入之前嘅備份）。請記好密碼，並定期匯出加密備份。入到 app 之後，可以喺「安全設定」開啟 Face ID／Touch ID 解鎖，密碼仍然係主鑰同後備。</p>' +
       '<p class="lock-err" id="lock-err" role="alert"></p>' +
       '<div class="lock-actions"><button class="btn primary" data-action="lock-setup">設定密碼並進入</button></div>';
   } else if (vault.mode === "corrupt") {
@@ -4691,27 +4786,38 @@ function showLock() {
       '<p class="lock-err" id="lock-err" role="alert"></p>' +
       '<div class="forgot-box on" id="forgotBox">' + clearAllHtml() + "</div>";
   } else {
+    var bioWrap = vault.pendingEnvelope && vault.pendingEnvelope.wrap
+      ? vault.pendingEnvelope.wrap.biometric : null;
     card.innerHTML = "<h1>ELI 記錄</h1>" +
-      "<h2>請入密碼</h2>" +
-      "<p class=\"small dim\">記錄已加密儲存喺本機，入啱密碼先開到。</p>" +
-      storageNote +
+      (bioWrap
+        ? "<h2>解鎖 ELI 記錄</h2>" +
+          '<p class="small dim">記錄已加密儲存喺本機。可以用 Face ID／Touch ID 解鎖，或者入密碼。</p>' +
+          storageNote +
+          '<div class="lock-actions">' +
+          '<button class="btn primary" id="lockBioBtn" data-action="lock-biometric">用 Face ID／Touch ID 解鎖</button></div>' +
+          '<div class="lock-divider">或入密碼</div>'
+        : "<h2>請入密碼</h2>" +
+          '<p class="small dim">記錄已加密儲存喺本機，入啱密碼先開到。入到 app 之後，可以喺「安全設定」開啟 Face ID／Touch ID 解鎖。</p>' +
+          storageNote) +
       '<label class="f"><span>密碼</span>' +
       '<input type="password" id="lock-pw" autocomplete="current-password" /></label>' +
       '<p class="lock-err" id="lock-err" role="alert"></p>' +
       '<div class="lock-actions">' +
-      '<button class="btn primary" data-action="lock-unlock">解鎖進入</button>' +
+      '<button class="btn' + (bioWrap ? "" : " primary") + '" data-action="lock-unlock">用密碼解鎖進入</button>' +
       '<button class="btn" data-action="lock-forgot">唔記得密碼</button></div>' +
       '<div class="forgot-box" id="forgotBox"></div>';
   }
   card.insertAdjacentHTML("beforeend",
     '<div class="lock-actions"><button class="btn" data-action="theme-open">主題配色</button></div>');
   var first = document.getElementById("lock-pw");
-  if (first) setTimeout(function () { try { first.focus(); } catch (e) {} }, 60);
+  if (first && !document.getElementById("lockBioBtn"))
+    setTimeout(function () { try { first.focus(); } catch (e) {} }, 60);
 }
 function clearAllHtml() {
   return "<p><b>清除全部資料重來？</b><br>" +
     '<span class="down">警告：本機所有記錄會即刻刪除，救唔返。</span>' +
-    "清除之後要重新設定密碼；如果你有之前匯出嘅備份，可以再匯入返。</p>" +
+    "清除之後要重新設定密碼；如果你有之前匯出嘅備份，可以再匯入返。" +
+    "已開啟嘅 Face ID／Touch ID 憑證會一併失效（系統入面嗰個 passkey 唔會自動刪除，可以去裝置設定嘅密碼／Passkey 入面手動刪）。</p>" +
     '<div class="lock-actions">' +
     '<button class="btn danger" data-action="lock-clear-confirm">確認清除全部資料</button>' +
     '<button class="btn" data-action="lock-clear-cancel">取消</button></div>';
@@ -4725,72 +4831,72 @@ function enterApp() {
   }
   loadAutoPricePref();
   render();
+  updateBioUI();
   if (!autoPrice.enabled)
     setPriceStatus("自動更新已關；需要嗰陣撳「即時更新收市價」，或者喺每筆記錄用人手更新。");
   setTimeout(maybeAutoPrice, 350);
 }
-function setupPassword() {
+async function setupPassword() {
   var pw = document.getElementById("lock-pw").value;
   var pw2 = document.getElementById("lock-pw2").value;
   var hint = document.getElementById("lock-hint").value.trim();
   if (pw.length < 6) { lockError("密碼至少要 6 位。"); return; }
   if (pw !== pw2) { lockError("兩次輸入嘅密碼唔一致，請再入過。"); return; }
   lockError("加密緊記錄，請稍候…");
-  var salt = crypto.getRandomValues(new Uint8Array(16));
-  deriveKey(pw, salt, PBKDF2_ITERATIONS).then(function (key) {
-    vault.key = key; vault.salt = salt; vault.iterations = PBKDF2_ITERATIONS;
+  try {
+    var salt = crypto.getRandomValues(new Uint8Array(16));
+    var dek = await generateDek();
+    var passwordWrap = await wrapDek(await deriveKek(pw, salt, PBKDF2_ITERATIONS), dek);
+    vault.key = dek; vault.salt = salt; vault.iterations = PBKDF2_ITERATIONS;
+    vault.version = 3; vault.passwordWrap = passwordWrap; vault.biometricWrap = null;
     vault.unlocked = true; /* 俾 persist 寫入；驗證成功先真正入界面 */
-    return persistInternal(true);
-  }).then(function (ok) {
+    var ok = await persistInternal(true);
     if (!ok) throw new Error("寫入加密記錄失敗");
     /* 讀返出嚟解密驗證，確認遷移完整先入界面 */
     var env = JSON.parse(readRawStorage());
-    return decryptEnvelopeToText(env, pw).then(function (plain) {
-      var list = JSON.parse(plain);
-      if (!Array.isArray(list) || list.length !== trades.length)
-        throw new Error("遷移驗證失敗，記錄數目唔一致");
-    });
-  }).then(function () {
+    var list = JSON.parse(await decryptEnvelopeToText(env, pw));
+    if (!Array.isArray(list) || list.length !== trades.length)
+      throw new Error("遷移驗證失敗，記錄數目唔一致");
     writeHint(hint);
     vault.legacyCount = 0;
     vault.mode = "unlock";
     enterApp();
-    toast("密碼已設定，記錄已加密儲存喺本機。");
-  }).catch(function (e) {
+    toast("密碼已設定，記錄已加密儲存喺本機。可以喺「安全設定」開啟 Face ID／Touch ID 解鎖。");
+  } catch (e) {
     vault.unlocked = false; vault.key = null; vault.salt = null;
+    vault.version = 2; vault.passwordWrap = null; vault.biometricWrap = null;
     lockError("設定失敗（" + errText(e) + "）。現有記錄未被刪除，請再試一次。");
-  });
+  }
 }
-function unlockApp() {
+async function unlockApp() {
   var pw = document.getElementById("lock-pw").value;
   if (!pw) { lockError("請入密碼。"); return; }
   var env = vault.pendingEnvelope;
   if (!env) { lockError("搵唔到加密記錄，請重新載入頁面。"); return; }
   lockError("解密緊，請稍候…");
-  deriveKey(pw, b64ToBytes(env.salt), Number(env.iterations) || PBKDF2_ITERATIONS)
-    .then(function (key) {
-      return decryptWithKey(key, env.iv, env.data).then(function (plain) {
-        var list = JSON.parse(plain);
-        if (!Array.isArray(list)) throw new Error("記錄格式唔啱");
-        trades = list;
-        vault.key = key;
-        vault.salt = b64ToBytes(env.salt);
-        vault.iterations = Number(env.iterations) || PBKDF2_ITERATIONS;
-        vault.pendingEnvelope = null;
-        if (sanitizeAllTradePrices()) { vault.unlocked = true; persistQuiet(); }
-        enterApp();
-      });
-    }).catch(function () {
-      lockError("密碼唔啱，開唔到記錄。請再試一次；唔記得密碼可撳下面「唔記得密碼」睇提示。");
-      var el = document.getElementById("lock-pw");
-      if (el) { el.value = ""; el.focus(); }
-    });
+  try {
+    var res = await unlockEnvelopeWithPassword(env, pw);
+    var list = JSON.parse(res.plain);
+    if (!Array.isArray(list)) throw new Error("記錄格式唔啱");
+    trades = list;
+    vault.key = res.key; vault.salt = res.salt; vault.iterations = res.iterations;
+    vault.version = res.version; vault.passwordWrap = res.passwordWrap;
+    vault.biometricWrap = res.biometricWrap;
+    vault.pendingEnvelope = null;
+    if (sanitizeAllTradePrices()) { vault.unlocked = true; persistQuiet(); }
+    enterApp();
+  } catch (e) {
+    lockError("密碼唔啱，開唔到記錄。請再試一次；唔記得密碼可撳下面「唔記得密碼」睇提示。");
+    var el = document.getElementById("lock-pw");
+    if (el) { el.value = ""; el.focus(); }
+  }
 }
 function lockApp() {
   if (!vault.unlocked) return;
   vault.writeQueue.then(function () {
     trades = [];
     vault.key = null; vault.salt = null; vault.unlocked = false;
+    vault.passwordWrap = null; vault.biometricWrap = null;
     vault.mode = "unlock"; vault.hiddenAt = 0;
     try { closeModal(); } catch (e) {}
     try { closeForm(); } catch (e) {}
@@ -4808,6 +4914,7 @@ function clearAllData() {
   memStore = null;
   trades = [];
   vault.key = null; vault.salt = null; vault.unlocked = false;
+  vault.version = 2; vault.passwordWrap = null; vault.biometricWrap = null;
   vault.hint = ""; vault.legacyCount = 0; vault.pendingEnvelope = null;
   vault.mode = "setup";
   showLock();
@@ -4856,7 +4963,7 @@ function openChangePassword() {
     '<div class="fileline"><button class="btn primary" data-action="confirm-change-password">確認更改</button>' +
     '<button class="btn" data-action="close-modal">取消</button></div>');
 }
-function confirmChangePassword() {
+async function confirmChangePassword() {
   var oldPw = document.getElementById("cp-old").value;
   var newPw = document.getElementById("cp-new").value;
   var newPw2 = document.getElementById("cp-new2").value;
@@ -4865,24 +4972,308 @@ function confirmChangePassword() {
   if (newPw.length < 6) { err.textContent = "新密碼至少要 6 位。"; return; }
   if (newPw !== newPw2) { err.textContent = "兩次輸入嘅新密碼唔一致，請再入過。"; return; }
   err.textContent = "驗證緊現有密碼，請稍候…";
-  vault.writeQueue.then(function () {
-    var env = JSON.parse(readRawStorage());
+  await vault.writeQueue;
+  var oldRaw = null;
+  try { oldRaw = readRawStorage(); } catch (e) {}
+  var oldState = { key: vault.key, salt: vault.salt, iterations: vault.iterations,
+    version: vault.version, passwordWrap: vault.passwordWrap,
+    biometricWrap: vault.biometricWrap };
+  try {
+    var env = JSON.parse(oldRaw);
     if (!isEncryptedEnvelope(env)) throw new Error("搵唔到加密記錄");
-    return decryptEnvelopeToText(env, oldPw);
-  }).then(function () {
+    await decryptEnvelopeToText(env, oldPw); /* 驗證現有密碼 */
+    /* 資料金鑰不變（舊版先生成新 DEK），只重新包裝密碼嗰份，
+       所以已開啟嘅 Face ID／Touch ID 解鎖改密碼之後仍然有效。 */
+    var dek = (vault.version === 3 && vault.passwordWrap) ? vault.key : await generateDek();
     var salt = crypto.getRandomValues(new Uint8Array(16));
-    return deriveKey(newPw, salt, PBKDF2_ITERATIONS).then(function (key) {
-      vault.key = key; vault.salt = salt; vault.iterations = PBKDF2_ITERATIONS;
-      return persistInternal(true);
-    });
-  }).then(function (ok) {
+    var passwordWrap = await wrapDek(
+      await deriveKek(newPw, salt, PBKDF2_ITERATIONS), dek);
+    vault.key = dek; vault.salt = salt; vault.iterations = PBKDF2_ITERATIONS;
+    vault.version = 3; vault.passwordWrap = passwordWrap;
+    var ok = await persistInternal(true);
     if (!ok) throw new Error("寫入失敗");
+    var check = JSON.parse(readRawStorage());
+    var list = JSON.parse(await decryptEnvelopeToText(check, newPw));
+    if (!Array.isArray(list) || list.length !== trades.length)
+      throw new Error("驗證失敗");
     writeHint(hint);
     closeModal();
-    toast("密碼（同提示）已更改，下次開 app 請用新密碼。");
-  }).catch(function () {
+    toast(vault.biometricWrap
+      ? "密碼（同提示）已更改，下次開 app 請用新密碼；Face ID／Touch ID 解鎖仍然有效。"
+      : "密碼（同提示）已更改，下次開 app 請用新密碼。");
+  } catch (e) {
+    vault.key = oldState.key; vault.salt = oldState.salt;
+    vault.iterations = oldState.iterations; vault.version = oldState.version;
+    vault.passwordWrap = oldState.passwordWrap;
+    vault.biometricWrap = oldState.biometricWrap;
+    try { if (oldRaw && readRawStorage() !== oldRaw) writeRawStorage(oldRaw); } catch (e2) {}
     err.textContent = "現有密碼唔啱，或者更改失敗，密碼未有變更。請再試一次。";
+  }
+}
+
+/* ================= Face ID / Touch ID（WebAuthn PRF）=================
+   密碼仍然係主鑰同後備。生物認證唔儲存密碼，亦唔明文儲存資料金鑰：
+   平台憑證嘅 PRF 輸出經 HKDF 衍生 KEK，包裝同一把隨機資料金鑰。
+   裝置／瀏覽器唔支援 PRF 就唔開，維持密碼解鎖，唔降低保安。 */
+function bioWrapOf(env) {
+  return env && env.wrap ? (env.wrap.biometric || null) : null;
+}
+function prfUnsupportedError(forUnlock) {
+  var e = new Error("呢部裝置／瀏覽器唔支援（或今次冇俾到）WebAuthn PRF 安全金鑰包裝。" +
+    "為咗唔降低保安，app 唔會用較弱方法" + (forUnlock ? "解鎖；請入密碼解鎖，入到之後可以喺「安全設定」再試開啟生物認證。" :
+    "開啟生物認證，亦冇儲存任何密碼或金鑰明文；請維持用密碼解鎖。"));
+  e.isPrfUnsupported = true;
+  return e;
+}
+function bioErrorText(e) {
+  if (!e) return "未知錯誤，請入密碼解鎖。";
+  if (e.name === "NotAllowedError")
+    return "生物認證已取消、逾時，或者呢個頁面唔俾用生物認證。請入密碼解鎖，或者再試一次。";
+  if (e.name === "InvalidStateError")
+    return "呢部裝置已經有一張相同憑證。請先入密碼；要重新開啟生物認證，可以先喺裝置設定嘅密碼／Passkey 入面刪除舊憑證再試。";
+  if (e.name === "NotSupportedError")
+    return "呢部裝置或瀏覽器唔支援呢種生物認證。請維持用密碼解鎖。";
+  if (e.name === "SecurityError")
+    return "呢個網址或嵌入環境唔俾用生物認證（憑證綁定網址）。請用你平時開 app 嗰個完整頁面／主畫面 app 再試，或者入密碼解鎖。";
+  if (e.name === "AbortError")
+    return "生物認證已取消。請入密碼解鎖，或者再試一次。";
+  return "生物認證失敗（" + errText(e) + "）。請入密碼解鎖，或者再試一次。";
+}
+function bioKnownError(e) {
+  return e && ["NotAllowedError", "InvalidStateError", "NotSupportedError",
+    "SecurityError", "AbortError"].indexOf(e.name) >= 0;
+}
+function webAuthnSupport() {
+  if (!window.isSecureContext)
+    return Promise.resolve({ ok: false, reason: "呢個頁面唔係安全連線（HTTPS），瀏覽器唔俾用 Face ID／Touch ID。請用完整嘅 HTTPS 頁面開啟，密碼解鎖照常可用。" });
+  if (!window.PublicKeyCredential || !navigator.credentials ||
+      !navigator.credentials.create || !navigator.credentials.get)
+    return Promise.resolve({ ok: false, reason: "呢個瀏覽器唔支援 WebAuthn 生物認證。請維持用密碼解鎖，或者用最新 Safari／Chrome 以完整頁面開啟。" });
+  var availP = PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable
+    ? PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()
+    : Promise.resolve(false);
+  return availP.then(function (avail) {
+    if (!avail)
+      return { ok: false, reason: "呢部裝置搵唔到可用嘅 Face ID／Touch ID（或未設定）。請維持用密碼解鎖。" };
+    if (PublicKeyCredential.getClientCapabilities) {
+      return PublicKeyCredential.getClientCapabilities().then(function (caps) {
+        if (caps && caps.prf === false)
+          return { ok: false, reason: "呢部裝置／瀏覽器唔支援 WebAuthn PRF 安全金鑰包裝。為咗唔降低保安，app 唔會硬開生物認證，請維持用密碼解鎖。" };
+        return { ok: true };
+      }).catch(function () { return { ok: true }; });
+    }
+    return { ok: true };
+  }).catch(function () {
+    return { ok: false, reason: "檢查唔到生物認證支援。請維持用密碼解鎖。" };
   });
+}
+function updateBioUI() {
+  var st = document.getElementById("bioStatus");
+  var en = document.getElementById("bioEnableBtn");
+  var dis = document.getElementById("bioDisableBtn");
+  if (!st || !en || !dis) return;
+  if (vault.biometricWrap) {
+    st.textContent = "已開啟：鎖定畫面可以用 Face ID／Touch ID 解鎖，取消或失敗可入返密碼。改密碼之後生物認證仍然有效。";
+    en.textContent = "重新開啟／更換生物認證";
+    dis.style.display = "";
+    return;
+  }
+  dis.style.display = "none";
+  en.textContent = "開啟 Face ID／Touch ID 解鎖";
+  if (isEmbeddedFrame() && !isStandaloneApp()) {
+    st.textContent = "未開啟。Muse 嵌入版入面開唔到生物認證；請用完整頁面／主畫面 app（你平時用嗰個網址）開啟，憑證會綁定嗰個網址。密碼解鎖照常可用。";
+    return;
+  }
+  st.textContent = "未開啟。檢查緊呢部裝置係咪支援…";
+  webAuthnSupport().then(function (r) {
+    if (vault.biometricWrap) return;
+    st.textContent = r.ok
+      ? "未開啟。呢部裝置支援 Face ID／Touch ID，可以開啟；開啟嗰陣要入一次 app 密碼確認。"
+      : "未開啟。" + r.reason;
+  });
+}
+function openEnableBiometric() {
+  if (isEmbeddedFrame() && !isStandaloneApp()) {
+    openModal("<h3>Face ID／Touch ID 解鎖</h3>" +
+      "<p>Muse 嵌入版入面開唔到生物認證，憑證亦會綁定網址。請用完整頁面／主畫面 app（你平時用嗰個網址）開啟 ELI 記錄，再喺「安全設定」開啟；喺嗰邊開咗，先喺嗰邊用到。密碼解鎖照常可用。</p>" +
+      '<div class="fileline"><button class="btn primary" data-action="close-modal">明白</button></div>');
+    return;
+  }
+  openModal("<h3>" + (vault.biometricWrap ? "重新開啟" : "開啟") + " Face ID／Touch ID 解鎖</h3>" +
+    '<p class="small dim">入一次 app 密碼確認係你本人，跟住裝置會叫你做 Face ID／Touch ID 註冊（有啲裝置要做兩次）。密碼仍然係主鑰同後備，唔會明文儲存；生物認證只係用 WebAuthn PRF 安全包裝同一把資料金鑰。裝置唔支援 PRF 嗰陣會清楚話你知並維持密碼解鎖，唔會降低保安。</p>' +
+    '<label class="f"><span>app 密碼</span>' +
+    '<input type="password" id="bio-pw" autocomplete="current-password" /></label>' +
+    '<p class="lock-err" id="bio-err" role="alert"></p>' +
+    '<div class="fileline"><button class="btn primary" data-action="bio-enable-confirm">確認密碼並開啟</button>' +
+    '<button class="btn" data-action="close-modal">取消</button></div>');
+  var el = document.getElementById("bio-pw");
+  if (el) setTimeout(function () { try { el.focus(); } catch (e) {} }, 60);
+}
+async function enableBiometric() {
+  var pwEl = document.getElementById("bio-pw");
+  var err = document.getElementById("bio-err");
+  var pw = pwEl ? pwEl.value : "";
+  if (!pw) { if (err) err.textContent = "請入 app 密碼確認。"; return; }
+  if (err) err.textContent = "檢查緊裝置支援…";
+  var support = await webAuthnSupport();
+  if (!support.ok) { if (err) err.textContent = support.reason; return; }
+  await vault.writeQueue;
+  var oldRaw = null;
+  try { oldRaw = readRawStorage(); } catch (e) {}
+  var oldState = { key: vault.key, salt: vault.salt, iterations: vault.iterations,
+    version: vault.version, passwordWrap: vault.passwordWrap,
+    biometricWrap: vault.biometricWrap };
+  var credentialCreated = false;
+  try {
+    var env = JSON.parse(oldRaw);
+    if (!isEncryptedEnvelope(env)) throw new Error("搵唔到加密記錄，未有開啟生物認證。");
+    try {
+      await decryptEnvelopeToText(env, pw);
+    } catch (e) {
+      if (err) err.textContent = "app 密碼唔啱，未有開啟生物認證。請再入過。";
+      if (pwEl) { pwEl.value = ""; pwEl.focus(); }
+      return;
+    }
+    if (err) err.textContent = "跟住裝置提示完成 Face ID／Touch ID 註冊…";
+    var prfSalt = crypto.getRandomValues(new Uint8Array(32));
+    var cred = await navigator.credentials.create({ publicKey: {
+      challenge: crypto.getRandomValues(new Uint8Array(32)),
+      rp: { name: "ELI 記錄" },
+      user: { id: crypto.getRandomValues(new Uint8Array(16)),
+        name: "ELI 記錄", displayName: "ELI 記錄" },
+      pubKeyCredParams: [{ type: "public-key", alg: -7 },
+        { type: "public-key", alg: -257 }],
+      timeout: 120000, attestation: "none",
+      authenticatorSelection: { authenticatorAttachment: "platform",
+        userVerification: "required", residentKey: "preferred" },
+      extensions: { prf: { eval: { first: prfSalt } } }
+    } });
+    if (!cred) throw new Error("註冊唔到生物認證憑證，未有開啟。請維持用密碼解鎖。");
+    credentialCreated = true;
+    var ext = cred.getClientExtensionResults ? cred.getClientExtensionResults() : {};
+    var prfOut = ext.prf && ext.prf.results ? ext.prf.results.first : null;
+    if (!prfOut) {
+      if (ext.prf && ext.prf.enabled === false) throw prfUnsupportedError(false);
+      if (err) err.textContent = "再完成一次 Face ID／Touch ID，確認安全金鑰…";
+      var assertion = await navigator.credentials.get({ publicKey: {
+        challenge: crypto.getRandomValues(new Uint8Array(32)),
+        timeout: 120000, userVerification: "required",
+        allowCredentials: [{ type: "public-key", id: cred.rawId, transports: ["internal"] }],
+        extensions: { prf: { eval: { first: prfSalt } } }
+      } });
+      var ext2 = assertion.getClientExtensionResults
+        ? assertion.getClientExtensionResults() : {};
+      prfOut = ext2.prf && ext2.prf.results ? ext2.prf.results.first : null;
+    }
+    if (!prfOut) throw prfUnsupportedError(false);
+    var kek = await prfKek(prfOut, prfSalt);
+    var dek, pwSalt, passwordWrap, iterations;
+    if (vault.version === 3 && vault.passwordWrap) {
+      dek = vault.key; pwSalt = vault.salt;
+      passwordWrap = vault.passwordWrap; iterations = vault.iterations;
+    } else {
+      /* 舊版 vault：生成隨機資料金鑰，密碼同生物認證各包裝一份 */
+      dek = await generateDek();
+      pwSalt = crypto.getRandomValues(new Uint8Array(16));
+      iterations = PBKDF2_ITERATIONS;
+      passwordWrap = await wrapDek(await deriveKek(pw, pwSalt, iterations), dek);
+    }
+    var biometricWrap = {
+      credentialId: bytesToB64Url(new Uint8Array(cred.rawId)),
+      prfSalt: bytesToB64(prfSalt), createdAt: new Date().toISOString()
+    };
+    var wrapped = await wrapDek(kek, dek);
+    biometricWrap.iv = wrapped.iv; biometricWrap.data = wrapped.data;
+    await unwrapDek(kek, biometricWrap); /* 寫入前驗證包裝可用 */
+    vault.key = dek; vault.salt = pwSalt; vault.iterations = iterations;
+    vault.version = 3; vault.passwordWrap = passwordWrap;
+    vault.biometricWrap = biometricWrap;
+    var ok = await persistInternal(true);
+    if (!ok) throw new Error("寫入失敗，未有開啟生物認證。記錄同密碼未受影響。");
+    var check = JSON.parse(readRawStorage());
+    var list = JSON.parse(await decryptEnvelopeToText(check, pw));
+    if (!Array.isArray(list) || list.length !== trades.length)
+      throw new Error("驗證失敗，未有開啟生物認證。記錄同密碼未受影響。");
+    closeModal();
+    updateBioUI();
+    toast("Face ID／Touch ID 解鎖已開啟。下次鎖定嗰陣撳「用 Face ID／Touch ID 解鎖」就得；密碼仍然係後備，請記好。");
+  } catch (e) {
+    vault.key = oldState.key; vault.salt = oldState.salt;
+    vault.iterations = oldState.iterations; vault.version = oldState.version;
+    vault.passwordWrap = oldState.passwordWrap;
+    vault.biometricWrap = oldState.biometricWrap;
+    try { if (oldRaw && readRawStorage() !== oldRaw) writeRawStorage(oldRaw); } catch (e2) {}
+    if (err) err.textContent = (bioKnownError(e) ? bioErrorText(e)
+      : (e && e.message ? e.message : bioErrorText(e))) +
+      (credentialCreated && e && e.isPrfUnsupported
+        ? " 裝置可能已經建立咗一張未啟用嘅 passkey，可以去裝置設定嘅密碼／Passkey 入面刪除佢。"
+        : "");
+  }
+}
+function openDisableBiometric() {
+  openModal("<h3>關閉 Face ID／Touch ID 解鎖？</h3>" +
+    "<p>關閉之後，鎖定畫面只可以用密碼解鎖。記錄同密碼唔受影響，之後可以再開啟。裝置系統入面嗰張 passkey 唔會自動刪除，可以去裝置設定嘅密碼／Passkey 入面手動刪。</p>" +
+    '<p class="lock-err" id="bio-err" role="alert"></p>' +
+    '<div class="fileline"><button class="btn primary" data-action="bio-disable-confirm">確認關閉</button>' +
+    '<button class="btn" data-action="close-modal">取消</button></div>');
+}
+async function confirmDisableBiometric() {
+  var oldWrap = vault.biometricWrap;
+  var oldRaw = null;
+  try { oldRaw = readRawStorage(); } catch (e) {}
+  try {
+    vault.biometricWrap = null;
+    var ok = await persistInternal(true);
+    if (!ok) throw new Error("寫入失敗");
+    closeModal();
+    updateBioUI();
+    toast("已關閉 Face ID／Touch ID 解鎖，之後用密碼解鎖。");
+  } catch (e) {
+    vault.biometricWrap = oldWrap;
+    try { if (oldRaw && readRawStorage() !== oldRaw) writeRawStorage(oldRaw); } catch (e2) {}
+    var err = document.getElementById("bio-err");
+    if (err) err.textContent = "關閉失敗，生物認證維持開啟。請再試一次。";
+  }
+}
+async function unlockWithBiometric() {
+  var env = vault.pendingEnvelope;
+  var wrap = bioWrapOf(env);
+  if (!wrap) { lockError("未開啟生物認證，請入密碼解鎖。"); return; }
+  var btn = document.getElementById("lockBioBtn");
+  if (btn) btn.disabled = true;
+  lockError("等緊 Face ID／Touch ID 認證…");
+  try {
+    var support = await webAuthnSupport();
+    if (!support.ok) throw new Error(support.reason + " 請入密碼解鎖。");
+    var prfSalt = b64ToBytes(wrap.prfSalt);
+    var assertion = await navigator.credentials.get({ publicKey: {
+      challenge: crypto.getRandomValues(new Uint8Array(32)),
+      timeout: 120000, userVerification: "required",
+      allowCredentials: [{ type: "public-key",
+        id: b64UrlToBytes(wrap.credentialId), transports: ["internal"] }],
+      extensions: { prf: { eval: { first: prfSalt } } }
+    } });
+    var ext = assertion.getClientExtensionResults
+      ? assertion.getClientExtensionResults() : {};
+    var prfOut = ext.prf && ext.prf.results ? ext.prf.results.first : null;
+    if (!prfOut) throw prfUnsupportedError(true);
+    var dek = await unwrapDek(await prfKek(prfOut, prfSalt), wrap);
+    var list = JSON.parse(await decryptWithKey(dek, env.iv, env.data));
+    if (!Array.isArray(list)) throw new Error("記錄格式唔啱，請入密碼解鎖。");
+    trades = list;
+    vault.key = dek; vault.salt = b64ToBytes(env.salt);
+    vault.iterations = Number(env.iterations) || PBKDF2_ITERATIONS;
+    vault.version = 3; vault.passwordWrap = env.wrap.password;
+    vault.biometricWrap = wrap; vault.pendingEnvelope = null;
+    if (sanitizeAllTradePrices()) { vault.unlocked = true; persistQuiet(); }
+    enterApp();
+  } catch (e) {
+    if (btn) btn.disabled = false;
+    lockError(bioKnownError(e) ? bioErrorText(e)
+      : (e && e.message ? e.message : bioErrorText(e)));
+    var el = document.getElementById("lock-pw");
+    if (el) el.focus();
+  }
 }
 function openFeedback() {
   /* 電郵拆開編碼，原始碼唔出現完整地址；㩒掣嗰下先拼返 */
@@ -5039,6 +5430,11 @@ document.addEventListener("click", function (e) {
   else if (a === "change-password") openChangePassword();
   else if (a === "confirm-change-password") confirmChangePassword();
   else if (a === "lock-now") lockApp();
+  else if (a === "bio-enable") openEnableBiometric();
+  else if (a === "bio-enable-confirm") enableBiometric();
+  else if (a === "bio-disable") openDisableBiometric();
+  else if (a === "bio-disable-confirm") confirmDisableBiometric();
+  else if (a === "lock-biometric") unlockWithBiometric();
   else if (a === "lock-setup") setupPassword();
   else if (a === "lock-unlock") unlockApp();
   else if (a === "lock-forgot") {
@@ -5072,7 +5468,8 @@ document.addEventListener("keydown", function (e) {
   if (id === "lock-pw" || id === "lock-pw2" || id === "lock-hint") {
     e.preventDefault();
     if (vault.mode === "setup") setupPassword(); else unlockApp();
-  } else if (id === "import-pw") { e.preventDefault(); confirmImportPassword(); }
+  } else if (id === "bio-pw") { e.preventDefault(); enableBiometric(); }
+  else if (id === "import-pw") { e.preventDefault(); confirmImportPassword(); }
   else if (id === "export-pw" || id === "export-pw2") { e.preventDefault(); doExportWithPassword(); }
 });
 document.addEventListener("input", function (e) {
