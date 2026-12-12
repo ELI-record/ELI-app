@@ -104,7 +104,7 @@
       .theme-opt .sw { width:20px; height:20px; border-radius:50%;
         border:1px solid var(--border); display:inline-block; }
       .theme-opt .tick { margin-left:auto; font-weight:800; color:var(--gold-ink); }
-      .head-row { display:flex; align-items:flex-start; gap:12px; }
+      .head-row { display:flex; align-items:flex-start; gap:8px; flex-wrap:wrap; }
       .head-row .spacer { flex:1; }
       * { box-sizing: border-box; }
       html { -webkit-text-size-adjust: 100%; }
@@ -121,7 +121,11 @@
       button, [role="button"], select, summary,
       input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
       button { font: inherit; cursor: pointer; }
-      input, select, textarea { font: inherit; color: var(--text); }
+      /* iOS Safari 撳字體細過 16px 嘅輸入框會自動放大成個畫面，
+         而且解鎖／入完之後唔會自己縮返細（用戶實測影片）。
+         全 app 輸入框、選擇框、文字區一律最少 16px 防止自動放大；
+         唔用 maximum-scale，用戶仍然可以手動縮放。 */
+      input, select, textarea { font: inherit; font-size: 16px; color: var(--text); }
       .num { font-variant-numeric: tabular-nums; }
       /* viewport-fit=cover + black-translucent: in standalone (home-screen)
          mode content extends under the status bar / Dynamic Island, so add
@@ -454,6 +458,9 @@
         color: var(--dim); font-size: 12.5px; }
       .lock-divider::before, .lock-divider::after {
         content: ""; flex: 1; border-top: 1px solid var(--border); }
+      /* 由頂部「安全設定」掣跳落嚟嗰陣閃一閃，等用戶一眼搵到 */
+      #security, #backup { scroll-margin-top: 14px; }
+      section.panel.flash { outline: 2px solid var(--gold); outline-offset: 2px; }
     </style>
   </head>
   <body class="locked">
@@ -467,6 +474,7 @@
       <div class="head-row">
         <h1>ELI 記錄</h1>
         <span class="spacer"></span>
+        <button class="btn sm goldbtn" data-action="goto-security" aria-label="前往安全設定">安全設定</button>
         <button class="btn sm" data-action="theme-open" aria-label="更改主題配色">主題配色</button>
       </div>
       <p class="dim small" style="margin:0">FCN / PBE 客戶交易記錄 · 發行商 BNP、GS、UBS、HSBC</p>
@@ -511,6 +519,7 @@
         <button class="btn goldbtn" data-action="upload-termsheet">上載 Termsheet PDF</button>
         <input type="file" id="termsheetFile" aria-label="Final Termsheet PDF 檔案" accept=".pdf,application/pdf" style="display:none" />
         <button class="btn" data-action="goto-backup">備份 / 匯入</button>
+        <button class="btn goldbtn" data-action="goto-security">安全設定</button>
       </div>
       <div class="chips" id="lifeChips"></div>
 
@@ -4777,7 +4786,7 @@ function showLock() {
       '<label class="f"><span>密碼提示（可選）</span>' +
       '<input type="text" id="lock-hint" maxlength="100" autocomplete="off" placeholder="例如：一句得自己明嘅提示" /></label>' +
       '<p class="hint-warn small">' + HINT_WARN + "</p>" +
-      '<p class="small dim">唔記得密碼就救唔返本機記錄（冇得重設，只可以清除全部資料重來，或者匯入之前嘅備份）。請記好密碼，並定期匯出加密備份。入到 app 之後，可以喺「安全設定」開啟 Face ID／Touch ID 解鎖，密碼仍然係主鑰同後備。</p>' +
+      '<p class="small dim">唔記得密碼就救唔返本機記錄（冇得重設，只可以清除全部資料重來，或者匯入之前嘅備份）。請記好密碼，並定期匯出加密備份。入到 app 之後，撳主界面頂部嘅「安全設定」掣就可以開啟 Face ID／Touch ID 解鎖，密碼仍然係主鑰同後備。</p>' +
       '<p class="lock-err" id="lock-err" role="alert"></p>' +
       '<div class="lock-actions"><button class="btn primary" data-action="lock-setup">設定密碼並進入</button></div>';
   } else if (vault.mode === "corrupt") {
@@ -4797,7 +4806,7 @@ function showLock() {
           '<button class="btn primary" id="lockBioBtn" data-action="lock-biometric">用 Face ID／Touch ID 解鎖</button></div>' +
           '<div class="lock-divider">或入密碼</div>'
         : "<h2>請入密碼</h2>" +
-          '<p class="small dim">記錄已加密儲存喺本機，入啱密碼先開到。入到 app 之後，可以喺「安全設定」開啟 Face ID／Touch ID 解鎖。</p>' +
+          '<p class="small dim">記錄已加密儲存喺本機，入啱密碼先開到。入到 app 之後，撳主界面頂部嘅「安全設定」掣就可以開啟 Face ID／Touch ID 解鎖。</p>' +
           storageNote) +
       '<label class="f"><span>密碼</span>' +
       '<input type="password" id="lock-pw" autocomplete="current-password" /></label>' +
@@ -4861,7 +4870,7 @@ async function setupPassword() {
     vault.legacyCount = 0;
     vault.mode = "unlock";
     enterApp();
-    toast("密碼已設定，記錄已加密儲存喺本機。可以喺「安全設定」開啟 Face ID／Touch ID 解鎖。");
+    toast("密碼已設定，記錄已加密儲存喺本機。撳主界面頂部嘅「安全設定」掣可以開啟 Face ID／Touch ID 解鎖。");
   } catch (e) {
     vault.unlocked = false; vault.key = null; vault.salt = null;
     vault.version = 2; vault.passwordWrap = null; vault.biometricWrap = null;
@@ -5402,6 +5411,14 @@ document.addEventListener("click", function (e) {
   }
   else if (a === "close-modal") closeModal();
   else if (a === "goto-backup") document.getElementById("backup").scrollIntoView({ behavior: "smooth" });
+  else if (a === "goto-security") {
+    var sec = document.getElementById("security");
+    if (sec) {
+      sec.scrollIntoView({ behavior: "smooth", block: "start" });
+      sec.classList.add("flash");
+      setTimeout(function () { sec.classList.remove("flash"); }, 1800);
+    }
+  }
   else if (a === "open-tutorial") openTutorial();
   else if (a === "export-json") exportJson();
   else if (a === "export-json-copy") showBackupText();
