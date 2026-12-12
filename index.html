@@ -766,7 +766,7 @@ var LIFECYCLE_META = {
 };
 /* 已結算收貨判定：跟返現有到期判定（到期收市價低過接貨價 Strike，
    有 KI 嘅要同時到／跌穿 KI 水平），交收表現最差嗰隻（Worst Performer）。
-   提早贖回（status ko／有實際贖回日／KO 已觸發）同現金到期結算唔算收貨；
+   提早贖回（事件記錄 status ko／KO 已觸發）同現金到期結算唔算收貨；
    人手記錄 status「已接貨」就以記錄為準（例如 AKI 期間曾經 KI、
    到期價已升返上 KI 之上，靠最新收市價判定唔到嗰陣，揀返「已接貨」就會顯示邊隻）。 */
 function deliveredEntryOf(t, today) {
@@ -775,7 +775,7 @@ function deliveredEntryOf(t, today) {
     if (worst) return worst;
     return t.basket.length === 1 ? { entry: t.basket[0], perf: null } : null;
   }
-  if (t.status === "ko" || t.callDate) return null;
+  if (t.status === "ko") return null;
   if (!worst) return null;
   var matured = t.status === "matured" || (t.maturityDate != null && today >= t.maturityDate);
   if (!matured) return null;
@@ -911,7 +911,7 @@ function actualDeliveryOf(t, delivered) {
    顯示一個假精確嘅匯率只會誤導；實際數字本身就係準確記錄。 */
 function lifecycleOf(t, today) {
   var ko = koEvaluation(t, today);
-  var hasEvent = t.callDate != null || t.status !== "active" || (t.maturityDate != null && today > t.maturityDate);
+  var hasEvent = ko.triggered || t.status !== "active" || (t.maturityDate != null && today > t.maturityDate);
   if (t.settlementDate && today >= t.settlementDate && hasEvent) {
     var delivered = deliveredEntryOf(t, today);
     if (delivered)
@@ -930,7 +930,6 @@ function lifecycleOf(t, today) {
     }
   }
   if (t.status === "ko") return { stage: "earlyCall", reason: "已提早贖回：記錄顯示已 KO / Early Call" };
-  if (t.callDate) return { stage: "earlyCall", reason: "已提早贖回：實際贖回日 " + t.callDate };
   if (ko.triggered) return { stage: "earlyCall", reason: ko.reason + (ko.triggerDate ? "（觸發日 " + ko.triggerDate + "）" : "") };
   if (t.status === "matured") return { stage: "matured", reason: "已到期：記錄顯示已到期" };
   if (t.maturityDate && today >= t.maturityDate) return { stage: "matured", reason: "已到期：Expiry Date " + t.maturityDate + " 已到／已過" };
@@ -978,14 +977,15 @@ function totalReturnOf(t) {
 }
 /* 累計票息：FCN 跟固定每期概念 = 已完成期數 × 每月利息
    + 當前期按日數比例（該月期內已過日數 ÷ 該月期總日數 × 每月利息），
-   上限係總回報；到期（或提早贖回日）之後累計 = 總回報。
+   上限係總回報；到期（或 KO 觸發日）之後累計停喺嗰日。
    期界由 Issue Date（冇就 Trade Date）逐個月計。
    PBE 不變，維持 Actual/365。 */
 function accruedCouponOf(t, today) {
   if (t.couponRate == null || t.notional == null) return null;
   var start = t.issueDate || t.tradeDate, end = today;
   if (t.maturityDate && t.maturityDate < end) end = t.maturityDate;
-  if (t.callDate && t.callDate < end) end = t.callDate;
+  var koAcc = koEvaluation(t, today);
+  if (koAcc.triggered && koAcc.triggerDate && koAcc.triggerDate < end) end = koAcc.triggerDate;
   var days = Math.max(0, daysBetweenISO(start, end));
   if (t.product === "PBE")
     return { amount: (t.notional * (t.couponRate / 100) * days) / 365, days: days, end: end };
@@ -1529,10 +1529,8 @@ function openForm(draft) {
     fDate("f-tradedate", "Trade Date", draft.tradeDate) +
     fDate("f-issuedate", "Issue Date", draft.issueDate) +
     fDate("f-callcomm", "Call Date（Call Commencement）", draft.callCommencementDate) +
-    fDate("f-calldate", "實際贖回日 Actual Call Date（冇就留空）", draft.callDate) +
     fDate("f-expiry", "Expiry Date", draft.maturityDate) +
     fDate("f-settle", "Settlement Date", draft.settlementDate) +
-    fDate("f-fixing", "Fixing Date（冇就留空）", draft.fixingDate) +
     '</div><div class="preview" id="tenorPreview"></div></fieldset>' +
 
     '<fieldset><legend>障礙水平（% of 期初價）</legend><div class="fgrid">' +
@@ -1634,9 +1632,12 @@ function readFormDraft() {
     notional: num("f-notional"), couponRate: normalizeCoupon(num("f-coupon")), feeRate: num("f-fee"),
     feeUnit: "%", status: str("f-status"),
     tradeDate: dateVal("f-tradedate") || todayISO(), issueDate: dateVal("f-issuedate"),
-    callCommencementDate: dateVal("f-callcomm"), callDate: dateVal("f-calldate"),
+    callCommencementDate: dateVal("f-callcomm"),
+    /* 舊記錄嘅 callDate／fixingDate 保留原值唔洗走，但表單唔再顯示、
+       邏輯亦唔再依賴（提早贖回跟事件記錄同 koHit，期初價跟 Trade Date）。 */
+    callDate: old ? (old.callDate || null) : null,
     maturityDate: dateVal("f-expiry"), settlementDate: dateVal("f-settle"),
-    fixingDate: dateVal("f-fixing"),
+    fixingDate: old ? (old.fixingDate || null) : null,
     koType: document.getElementById("f-kotype") ? str("f-kotype") : null,
     koLevel: document.getElementById("f-kolevel") ? num("f-kolevel") : null,
     strikeRatio: num("f-strike"), kiType: str("f-kitype"), kiLevel: num("f-kilevel"),
@@ -2176,7 +2177,7 @@ function exportCsv() {
       t.notional == null ? "" : t.notional,
       ratioNum(t.couponRate == null ? null : t.couponRate / 100),
       ratioNum(t.feeRate == null ? null : t.feeRate / 100),
-      t.tradeDate, t.issueDate || "", t.callCommencementDate || t.callDate || "",
+      t.tradeDate, t.issueDate || "", t.callCommencementDate || "",
       t.maturityDate || "", t.settlementDate || "",
       t.product === "PBE" ? "N/A" : (t.koType === "Memory Daily" ? "Daily Memory" : (t.koType || "")),
       ratioNum(callR == null ? null : callR / 100),
@@ -2192,7 +2193,7 @@ function exportCsv() {
     }
     var comp = comparableOfTrade(t);
     cells.push(comp.flag || "", excelStatusOf(t, today),
-      (t.status === "ko" || t.callDate) ? "Y" : "N");
+      (t.status === "ko" || koEvaluation(t, today).triggered) ? "Y" : "N");
     lines.push(cells.map(csvCell).join(","));
   });
   download("ELI-data-" + todayISO() + ".csv", "﻿" + lines.join("\r\n"), "text/csv");
