@@ -398,7 +398,7 @@
             <input type="file" id="csvFile" aria-label="Excel ELI data CSV 檔案" accept=".csv,text/csv" /></label>
           <button class="btn" data-action="preview-csv">預覽 CSV 匯入</button>
         </div>
-        <p class="small dim">CSV 匯入會先出預覽（新增／更新／問題逐行列明，金額缺失會自動補或標示待補），確認之後先會寫入。</p>
+        <p class="small dim">CSV 匯入會先出預覽（新增／更新／問題逐行列明，金額缺失會自動補或標示待補），確認之後先會寫入。日期欄接受 Excel 嘅地區格式（YYYY-MM-DD、YYYY/MM/DD、DD/MM/YYYY 都得），唔使喺 Excel 改格式。</p>
         <div class="fileline" style="margin-top:14px">
           <button class="btn goldbtn" data-action="open-tutorial">點樣加入主畫面？（iPhone）</button>
         </div>
@@ -2153,6 +2153,31 @@ function plainNum(v) {
   var n = Number(String(v).replace(/,/g, "").trim());
   return isNaN(n) ? null : n;
 }
+/* Excel 存 CSV 會跟地區格式寫日期（DD/MM/YYYY、YYYY/MM/DD 等），唔會跟儲存格格式，
+   所以匯入要接受多種寫法，統一轉返 YYYY-MM-DD。日／月有歧義時跟香港慣例當
+   DD/MM/YYYY；只有第二個數大過 12（唔可能係月份）先當 MM/DD/YYYY。 */
+function normalizeCsvDate(v) {
+  if (v == null) return null;
+  var s = String(v).trim();
+  if (!s) return null;
+  s = s.split("T")[0].replace(/\s+\d{1,2}:\d{2}(:\d{2})?\s*(AM|PM)?$/i, "").trim();
+  var y = null, mo = null, d = null, m;
+  if ((m = s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/))) {
+    y = +m[1]; mo = +m[2]; d = +m[3];
+  } else if ((m = s.match(/^(\d{4})(\d{2})(\d{2})$/))) {
+    y = +m[1]; mo = +m[2]; d = +m[3];
+  } else if ((m = s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4}|\d{2})$/))) {
+    var a = +m[1], b = +m[2];
+    y = m[3].length === 2 ? 2000 + +m[3] : +m[3];
+    if (b > 12 && a <= 12) { mo = a; d = b; } else { d = a; mo = b; }
+  } else return null;
+  if (mo < 1 || mo > 12 || d < 1) return null;
+  var leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  var dim = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mo - 1];
+  if (d > dim) return null;
+  function p2(n) { return (n < 10 ? "0" : "") + n; }
+  return y + "-" + p2(mo) + "-" + p2(d);
+}
 var csvPending = null;
 function previewCsv(text) {
   var rows = parseCsv(text);
@@ -2187,11 +2212,20 @@ function previewCsv(text) {
   rows.slice(headerIdx + 1).forEach(function (row, ri) {
     var customer = String(col(row, "Customer") || "").trim();
     var issuerCode = String(col(row, "Issuer Code") || "").trim() || null;
-    var tradeDate = String(col(row, "Trade Date") || "").trim();
+    var tradeDateRaw = String(col(row, "Trade Date") || "").trim();
+    var tradeDate = normalizeCsvDate(tradeDateRaw);
     if (!customer && !issuerCode) return;
     var errs = [];
     if (!customer) errs.push("冇客戶名");
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(tradeDate)) errs.push("Trade Date 格式唔啱（要 YYYY-MM-DD）");
+    if (!tradeDate) errs.push("Trade Date 格式唔啱（「" + tradeDateRaw + "」，可用 YYYY-MM-DD、YYYY/MM/DD 或 DD/MM/YYYY）");
+    /* 其餘日期欄同樣接受 Excel 嘅地區格式；有填但解析唔到先報錯跳過 */
+    var dateVals = {};
+    [["Issue Date", "issueDate"], ["Call Date", "callCommencementDate"],
+     ["Expiry Date", "maturityDate"], ["Settlement Date", "settlementDate"]].forEach(function (f) {
+      var raw = String(col(row, f[0]) || "").trim();
+      dateVals[f[1]] = raw ? normalizeCsvDate(raw) : null;
+      if (raw && !dateVals[f[1]]) errs.push(f[0] + " 格式唔啱（「" + raw + "」，可用 YYYY-MM-DD、YYYY/MM/DD 或 DD/MM/YYYY）");
+    });
     var existing = trades.find(function (t) {
       return t.issuerCode && issuerCode && t.issuerCode === issuerCode &&
         t.clientName === customer && t.tradeDate === tradeDate;
@@ -2243,11 +2277,11 @@ function previewCsv(text) {
       currency: ccyRaw === "CNY" ? "CNH" : ccyRaw, notional: amount,
       couponRate: toPercent(col(row, "Coupon / Flat Coupon")),
       feeRate: toPercent(col(row, "Fee")), feeUnit: "%",
-      tradeDate: tradeDate, issueDate: String(col(row, "Issue Date") || "").trim() || null,
-      callCommencementDate: String(col(row, "Call Date") || "").trim() || null,
+      tradeDate: tradeDate, issueDate: dateVals.issueDate,
+      callCommencementDate: dateVals.callCommencementDate,
       callDate: existing ? existing.callDate : null,
-      maturityDate: String(col(row, "Expiry Date") || "").trim() || null,
-      settlementDate: String(col(row, "Settlement Date") || "").trim() || null,
+      maturityDate: dateVals.maturityDate,
+      settlementDate: dateVals.settlementDate,
       fixingDate: existing ? existing.fixingDate : null,
       koType: callTypeRaw === "Daily Memory" ? "Memory Daily" : (callTypeRaw || "Daily"),
       koLevel: toPercent(col(row, "Call")),
@@ -2277,7 +2311,7 @@ function previewCsv(text) {
     };
     parsed.push({ rowNo: headerIdx + ri + 2, trade: errs.length ? null : trade, errors: errs,
       action: existing ? "更新" : "新增", amountStatus: amountStatus, amountNote: amountNote,
-      label: customer + " · " + (issuerCode || "") + " · " + tradeDate });
+      label: customer + " · " + (issuerCode || "") + " · " + (tradeDate || tradeDateRaw) });
   });
   csvPending = parsed;
   var addN = parsed.filter(function (p) { return p.trade && p.action === "新增"; }).length;
