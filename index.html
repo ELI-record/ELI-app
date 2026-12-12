@@ -2911,8 +2911,11 @@ function readFile(input, cb) {
    用戶上載 final termsheet PDF，喺裝置本機用 pdf.js 抽文字解析
    （唔上傳去任何伺服器），填入新增記錄表單俾用戶檢查同補基本
    資料（客戶、RM、金額／張數、Fee），確認先儲存，唔會自動儲存。
-   先支援 BNP 格式（中英版，樣本 EL83921GKU）；其他發行商格式
-   未有樣本，抽唔到嘅欄位留空並列明，俾用戶手填，唔會估。 */
+   支援 BNP、GS、UBS、HSBC 格式（中英版，全部 FCN 樣本校準；
+   HSBC 同一份先英後中，以先抽到完整欄位為準、籃子去重）。
+   PBE 暫時冇樣本，認到就用通用欄位抽取，唔肯定嘅欄位列明
+   俾用戶手填確認，唔會當 FCN 硬填；抽唔到嘅欄位留空並列明，
+   唔會估。 */
 var PDFJS_CDN = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
 var pdfJsPromise = null;
 function loadPdfJs() {
@@ -2974,15 +2977,43 @@ function tsParseDateIn(text) {
   if (!text) return null;
   var m = text.match(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/);
   if (m) return m[1] + "-" + pad2(Number(m[2])) + "-" + pad2(Number(m[3]));
-  m = text.match(/(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+)\.?,?\s+(\d{4})/);
+  m = text.match(/(\d{1,2})(?:st|nd|rd|th)?[\s-]+([A-Za-z]+)\.?,?[\s-]+(\d{4})/);
   if (m && TS_MONTHS[m[2].toLowerCase()])
     return m[3] + "-" + pad2(TS_MONTHS[m[2].toLowerCase()]) + "-" + pad2(Number(m[1]));
-  m = text.match(/([A-Za-z]+)\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})/);
+  m = text.match(/([A-Za-z]+)\.?[\s-]+(\d{1,2})(?:st|nd|rd|th)?,?[\s-]+(\d{4})/);
   if (m && TS_MONTHS[m[1].toLowerCase()])
     return m[3] + "-" + pad2(TS_MONTHS[m[1].toLowerCase()]) + "-" + pad2(Number(m[2]));
   m = text.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
   if (m) return m[1] + "-" + pad2(Number(m[2])) + "-" + pad2(Number(m[3]));
   return null;
+}
+function tsAllDatesIn(text) {
+  var found = [], spans = [];
+  var patterns = [
+    /(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/g,
+    /(\d{1,2})(?:st|nd|rd|th)?[\s-]+([A-Za-z]+)\.?,?[\s-]+(\d{4})/g,
+    /([A-Za-z]+)\.?[\s-]+(\d{1,2})(?:st|nd|rd|th)?,?[\s-]+(\d{4})/g
+  ];
+  patterns.forEach(function (re, pi) {
+    var m;
+    while ((m = re.exec(text)) !== null) {
+      var iso = null;
+      if (pi === 0) iso = m[1] + "-" + pad2(Number(m[2])) + "-" + pad2(Number(m[3]));
+      else if (pi === 1 && TS_MONTHS[m[2].toLowerCase()])
+        iso = m[3] + "-" + pad2(TS_MONTHS[m[2].toLowerCase()]) + "-" + pad2(Number(m[1]));
+      else if (pi === 2 && TS_MONTHS[m[1].toLowerCase()])
+        iso = m[3] + "-" + pad2(TS_MONTHS[m[1].toLowerCase()]) + "-" + pad2(Number(m[2]));
+      if (!iso) continue;
+      var overlap = spans.some(function (s) {
+        return m.index < s[1] && m.index + m[0].length > s[0];
+      });
+      if (overlap) continue;
+      spans.push([m.index, m.index + m[0].length]);
+      found.push({ i: m.index, iso: iso });
+    }
+  });
+  return found.sort(function (a, b) { return a.i - b.i; })
+    .map(function (f) { return f.iso; });
 }
 function tsDateAfterLabel(text, labels) {
   for (var i = 0; i < labels.length; i++) {
@@ -2995,14 +3026,49 @@ function tsDateAfterLabel(text, labels) {
   }
   return null;
 }
+/* 表格入面「% of the Initial Spot Price」／「初始現貨價的 X%」嘅百分比，
+   按出現次序回傳。GS 表1 行使價同生效價兩欄交錯排版，次序係
+   Strike、KI、Strike、KI…；BNP／UBS 表1 就只有 Strike 重複。 */
 function tsPercentagesOfInitial(section) {
   if (!section) return [];
-  var out = [], m;
-  var re1 = /\(\s*([\d][\d\s.]*?)\s*%\s*of\s+the\s+Initial\s+Spot\s+Price\)/gi;
-  while ((m = re1.exec(section)) !== null) out.push(parseFloat(m[1].replace(/\s/g, "")));
-  var re2 = /初始現貨價的\s*([\d][\d\s.]*?)\s*%/g;
-  while ((m = re2.exec(section)) !== null) out.push(parseFloat(m[1].replace(/\s/g, "")));
-  return out.filter(function (v) { return isFinite(v) && v > 0; });
+  var found = [], m;
+  var re1 = /([\d]+(?:\.\d+)?)\s*%\s*of\s+(?:the|its)\b/gi;
+  while ((m = re1.exec(section)) !== null)
+    found.push({ i: m.index, v: parseFloat(m[1]) });
+  var re2 = /的\s*([\d]+(?:\.\d+)?)\s*%/g;
+  while ((m = re2.exec(section)) !== null)
+    found.push({ i: m.index, v: parseFloat(m[1]) });
+  return found.sort(function (a, b) { return a.i - b.i; })
+    .map(function (f) { return f.v; })
+    .filter(function (v) { return isFinite(v) && v >= 5 && v <= 300; });
+}
+function tsDistinct(vals) {
+  return vals.filter(function (v, i) { return vals.indexOf(v) === i; });
+}
+/* 搵獨立一行嘅表格標題（TABLE 1／Table 1／Schedule 1／表 1／附表1），
+   唔好俾內文「see Table 1」之類引用呃到。 */
+function tsTableSection(flat, n) {
+  var head = new RegExp("(?:^|\\n)\\s*(?:TABLE|Table|Schedule|附表|表)\\s*" + n +
+    "\\s*[:：]?\\s*(?=\\n|$)", "g");
+  var m = head.exec(flat);
+  if (!m) return "";
+  var start = m.index + m[0].length;
+  var next = /(?:^|\n)\s*(?:TABLE|Table|Schedule|附表|表)\s*\d+\s*[:：]?\s*(?=\n|$)/g;
+  next.lastIndex = start;
+  var nm = next.exec(flat);
+  return flat.slice(start, nm ? nm.index : undefined);
+}
+function tsPercentAfterLabels(flat, labels) {
+  for (var i = 0; i < labels.length; i++) {
+    var idx = flat.indexOf(labels[i]);
+    while (idx >= 0) {
+      var seg = flat.slice(idx + labels[i].length, idx + labels[i].length + 140);
+      var m = seg.match(/([\d]+(?:\.\d+)?)\s*%/);
+      if (m) return parseFloat(m[1]);
+      idx = flat.indexOf(labels[i], idx + labels[i].length);
+    }
+  }
+  return null;
 }
 function tsChineseNumeral(s) {
   var map = { "一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7,
@@ -3016,134 +3082,272 @@ function tsChineseNumeral(s) {
 function parseTermsheetText(rawText) {
   var text = String(rawText || "").replace(/\r/g, "");
   var flat = text.replace(/[ \t]+/g, " ");
+  /* pdf.js 分行會將數字拆開（例：2027 年 1／1 月、83.3／2%），接返；
+     GS 英文版「Knock - in」加咗空格，統一返。 */
+  flat = flat.replace(/(\d)\s*\n\s*(\d)(?=\s*(?:月|日|%))/g, "$1$2")
+    .replace(/(\d\.\d+)\s*\n\s*(\d)/g, "$1$2");
+  flat = flat.replace(/(Knock|Kick)\s+-\s+in/gi, "$1-in")
+    .replace(/At\s+-\s+Expiry/gi, "At-Expiry");
   var p = { missing: [], notes: [] };
-  /* 發行商 */
+  /* 發行商（HSBC 樣本同一份先英後中，以下全部以先出現、抽到完整
+     欄位為準，籃子按代號去重，唔會中英重複抽） */
   if (/BNP Paribas|法國巴黎銀行/.test(flat)) p.issuer = "BNP";
   else if (/Goldman Sachs|高盛/.test(flat)) p.issuer = "GS";
-  else if (/\bUBS\b|瑞銀/.test(flat)) p.issuer = "UBS";
-  else if (/\bHSBC\b|匯豐/.test(flat)) p.issuer = "HSBC";
-  if (!p.issuer) p.missing.push("發行商");
-  else if (p.issuer !== "BNP")
-    p.notes.push("呢份唔係 BNP 格式（" + p.issuer + "），解析以 BNP 樣本為準，抽唔到嘅欄位要手填同逐項核對。");
-  /* Issuer Code */
+  else if (/\bUBS\b|瑞銀|瑞士銀行/.test(flat)) p.issuer = "UBS";
+  else if (/\bHSBC\b|Hongkong and Shanghai|香港上海滙豐|滙豐|匯豐/.test(flat)) p.issuer = "HSBC";
+  if (!p.issuer) {
+    p.missing.push("發行商");
+    p.notes.push("認唔出發行商格式，解析以通用欄位為準，抽唔到嘅欄位要手填同逐項核對。");
+  }
+  /* Issuer Code 同 ISIN */
   var m = flat.match(/(?:Series Number|系列編號|our ref\.?|參考號碼)\s*[:：]?\s*([A-Z0-9]{6,})/i) ||
+    flat.match(/\bSeries\s+([A-Z]{2,}[0-9]{6,})\b/) ||
     flat.match(/\b(EL[0-9A-Z]{8})\b/);
   p.issuerCode = m ? m[1].toUpperCase() : null;
+  m = flat.match(/(?:ISIN|國際證券號碼)\s*[:：]?\s*(XS[0-9A-Z]{10})\b/i);
+  p.isin = m ? m[1].toUpperCase() : null;
+  if (!p.issuerCode && p.isin) p.issuerCode = p.isin;
   if (!p.issuerCode) p.missing.push("發行商編號 Issuer Code");
-  /* 產品類型 */
-  if (/Potential Bonus|紅利增強|\bPBE\b/.test(flat)) p.product = "PBE";
-  else if (/Fixed Cash Distribution|固定現金派息|Fixed Potential Cash/.test(flat)) p.product = "FCN";
-  else { p.product = "FCN"; p.notes.push("產品類型抽唔到，暫填 FCN，請核對。"); }
+  /* 產品類型：四間樣本全部 FCN；PBE 冇樣本，認到就用通用抽取，
+     唔肯定嘅欄位列明手填，唔當 FCN 硬填。 */
+  if (/Potential Bonus|Bonus Enhancement|紅利增強|\bPBE\b/.test(flat)) {
+    p.product = "PBE";
+    p.notes.push("呢份係 PBE（暫時冇樣本校準），只用通用欄位抽取；" +
+      "Coupon Barrier／Call Barrier／Flat Coupon 請逐項核對，抽唔到嘅要手填。");
+  } else if (/Fixed Cash Distribution|固定現金派息|Fixed Potential Cash|Fixed Cash Dividend|固定現金紅利|Daily Cash Dividend|每日現金紅利|Potential Distribution|潛在派息|Fixed Distribution|固定派息/.test(flat)) {
+    p.product = "FCN";
+  } else {
+    p.product = "FCN";
+    p.missing.push("產品類型（暫填 FCN，請核對係咪 PBE）");
+  }
   /* 貨幣 */
   m = flat.match(/(?:Settlement Currency|結算貨幣)\s*[:：]?\s*([A-Z]{3}|澳元|港元|美元|歐元|英鎊|日圓|日元|加元|紐元|離岸人民幣|人民幣)/);
   if (m) p.currency = TS_CCY_NAMES[m[1]] || m[1];
   if (!p.currency) {
-    m = flat.match(/(?:Nominal Amount|面值)\s*[:：]?\s*([A-Z]{3}|澳元|港元|美元|歐元|英鎊|日圓|日元|加元|紐元|人民幣)\s*[\d,]+/);
+    m = flat.match(/(?:Nominal Amount|面值|ELI Unit Value|股票掛鈎投資單位價值)\s*[:：]?\s*([A-Z]{3}|澳元|港元|美元|歐元|英鎊|日圓|日元|加元|紐元|人民幣)\s*[\d,]+/);
     if (m) p.currency = TS_CCY_NAMES[m[1]] || m[1];
   }
   if (!p.currency || CURRENCIES.indexOf(p.currency) < 0) {
     p.currency = null; p.missing.push("貨幣");
   }
   /* 面值同發行量（只作參考，金額要用戶填自己客戶嗰份） */
-  m = flat.match(/(?:Nominal Amount|面值)\s*[:：]?\s*(?:[A-Z]{3}|澳元|港元|美元|歐元|英鎊|日圓|日元|加元|紐元|人民幣)?\s*([\d,]+(?:\.\d+)?)/);
+  m = flat.match(/(?:Nominal Amount|面值|ELI Unit Value|股票掛鈎投資單位價值)\s*[:：]?\s*(?:[A-Z]{3}|澳元|港元|美元|歐元|英鎊|日圓|日元|加元|紐元|人民幣)?\s*([\d,]+(?:\.\d+)?)/);
   p.denomination = m ? parseFloat(m[1].replace(/,/g, "")) : null;
-  m = flat.match(/(?:Issue Size|發行量)\s*[:：]?\s*(?:[A-Z]{3}|澳元|港元|美元|歐元|英鎊|日圓|日元|加元|紐元|人民幣)?\s*([\d,]+(?:\.\d+)?)\s*(?:,?\s*being\s+(\d+)\s+ELIs|，?\s*即\s*(\d+)\s*份)?/);
+  m = flat.match(/Issue Size of this series of\s*(\d+)\s+(?:Basket|ELI)/);
   if (m) {
-    p.issueSize = parseFloat(m[1].replace(/,/g, ""));
-    p.issueUnits = m[2] || m[3] ? Number(m[2] || m[3]) : null;
+    p.issueUnits = Number(m[1]);
+  } else {
+    m = flat.match(/(?:Issue Size|發行規模|發行量)\s*[:：]?\s*(?:[A-Z]{3}|澳元|港元|美元|歐元|英鎊|日圓|日元|加元|紐元|人民幣)?\s*([\d,]+(?:\.\d+)?)\s*(?:,?\s*being\s+(\d+)\s+ELIs|，?\s*\(?\s*即\s*(\d+)\s*(?:份|個)|\(i\.e\.,?\s*(\d+)\s+ELI Units\))?/);
+    if (m) {
+      p.issueSize = parseFloat(m[1].replace(/,/g, ""));
+      var units = m[2] || m[3] || m[4];
+      p.issueUnits = units ? Number(units) : null;
+    }
   }
-  /* 日期 */
-  p.tradeDate = tsDateAfterLabel(flat, ["Trade Date", "交易日期"]);
-  p.issueDate = tsDateAfterLabel(flat, ["Issue Date", "發行日期"]);
-  p.maturityDate = tsDateAfterLabel(flat, ["Expiry Date", "屆滿日期"]);
-  p.settlementDate = tsDateAfterLabel(flat, ["Settlement Date", "結算日期"]);
-  p.callCommencementDate = tsDateAfterLabel(flat, ["Call Date(s)", "Call Dates", "贖回日期"]);
+  /* 日期：先搵有冒號嘅標籤（GS／UBS／HSBC），再搵冇冒號（BNP），
+     避免內文提及「Settlement Date」嗰陣捉到附近其他日期。 */
+  if (/last day of the Offer Period|發售期的最後一日/.test(flat)) {
+    /* HSBC：Trade Date 定義係發售期最後一日，取 Offer Period 結束日 */
+    var offerIdx = flat.search(/Offer Period\s*[:：]|發售期\s*[:：]/);
+    if (offerIdx >= 0) {
+      var offerDates = tsAllDatesIn(flat.slice(offerIdx, offerIdx + 180));
+      if (offerDates.length) {
+        p.tradeDate = offerDates[offerDates.length - 1];
+        p.notes.push("Trade Date 跟 termsheet 定義取發售期最後一日（" + p.tradeDate + "），請核對。");
+      }
+    }
+  }
+  if (!p.tradeDate)
+    p.tradeDate = tsDateAfterLabel(flat, ["Trade Date:", "交易日期：", "交易日：", "Trade Date", "交易日期"]);
+  p.issueDate = tsDateAfterLabel(flat, ["Issue Date:", "發行日期：", "發行日：", "Issue Date", "發行日期"]);
+  p.maturityDate = tsDateAfterLabel(flat, ["Expiry Date:", "屆滿日期：", "Expiry Date", "屆滿日期"]);
+  if (!p.maturityDate) {
+    /* UBS 冇 Expiry Date，用 Fixing Date（定價日）做到期日 */
+    p.maturityDate = tsDateAfterLabel(flat, ["Fixing Date:", "定價日："]);
+    if (p.maturityDate)
+      p.notes.push("termsheet 冇 Expiry Date，以 Fixing Date／定價日（" + p.maturityDate + "）填入到期日，請核對。");
+  }
+  p.settlementDate = tsDateAfterLabel(flat, ["Settlement Date:", "結算日期：", "結算日：", "Settlement Date", "結算日期"]);
+  p.callCommencementDate = tsDateAfterLabel(flat,
+    ["Call Commencement Date:", "贖回開始日：", "Call Date(s):", "Call Dates:", "贖回日期：",
+     "Call Date(s)", "Call Dates", "贖回日期"]);
   [["Trade Date", p.tradeDate], ["Issue Date", p.issueDate],
    ["Call Commencement", p.callCommencementDate], ["Expiry Date", p.maturityDate],
    ["Settlement Date", p.settlementDate]].forEach(function (pair) {
     if (!pair[1]) p.missing.push(pair[0]);
   });
   /* KO 類型 */
-  if (/Daily Memory|每日記憶型/.test(flat)) p.koType = "Memory Daily";
+  if (/Daily Memory|每日記憶型|Memory Call|記憶型贖回/.test(flat)) p.koType = "Memory Daily";
   else if (/Periodic Autocall|定期自動贖回/.test(flat)) p.koType = "Period End";
-  else if (/Daily Autocall|每日自動贖回/.test(flat)) p.koType = "Daily";
+  else if (/Daily Autocall|每日自動贖回|Daily Call|每日贖回/.test(flat)) p.koType = "Daily";
   if (!p.koType && p.product !== "PBE") p.missing.push("KO 類型");
-  /* 表格分段：表1（underlying＋行使價%）、表3（自動贖回價%） */
-  var t1 = flat.search(/TABLE 1|表\s*1/);
-  var t2 = flat.search(/TABLE 2|表\s*2/);
-  var t3 = flat.search(/TABLE 3|表\s*3/);
-  var table1 = t1 >= 0 ? flat.slice(t1, t2 > t1 ? t2 : undefined) : "";
-  var table3 = t3 >= 0 ? flat.slice(t3) : "";
+  /* 表格分段：表1／附表1（underlying＋行使價%）、表3／附表3（自動贖回價%）。
+     HSBC 冇編號表，改用 Exercise Price／Call Price 定義句嘅百分比。 */
+  var table1 = tsTableSection(flat, 1);
+  var table2 = tsTableSection(flat, 2);
+  var table3 = tsTableSection(flat, 3);
   var strikePcts = tsPercentagesOfInitial(table1);
-  p.strikeRatio = strikePcts.length ? strikePcts[0] : null;
+  var distinctStrike = tsDistinct(strikePcts);
+  p.strikeRatio = distinctStrike.length ? distinctStrike[0] : null;
+  if (p.strikeRatio == null)
+    p.strikeRatio = tsPercentAfterLabels(flat,
+      ["Exercise Price:", "行使價：", "行使價:", "Final Reference Price:", "最終參考價："]);
   if (p.strikeRatio == null) p.missing.push("Strike %");
   var koPcts = tsPercentagesOfInitial(table3);
   p.koLevel = koPcts.length ? koPcts[0] : null;
+  if (p.koLevel == null)
+    p.koLevel = tsPercentAfterLabels(flat,
+      ["Call Price:", "Autocall Price:", "Call Strike:", "贖回價：", "贖回價:",
+       "自動贖回價：", "贖回行使價："]);
   if (p.koLevel == null && p.product !== "PBE") p.missing.push("KO %");
-  var distinctKo = koPcts.filter(function (v, i) { return koPcts.indexOf(v) === i; });
+  var distinctKo = tsDistinct(koPcts);
   if (distinctKo.length > 1)
     p.notes.push("termsheet 各觀察期 KO % 唔同（" + distinctKo.join("%、") +
       "%），app 只存一個 KO 水平，暫填第一期 " + p.koLevel + "%，請核對。");
-  /* KI */
-  if (/Knock-in Event\s+Not Applicable|生效事件\s*不適用|No Knock-in|不設生效機制/.test(flat)) {
+  /* KI：先認「冇 KI」（BNP／UBS／HSBC 樣本），再分到期檢查定每日檢查 */
+  if (/No Knock-in|No Kick-in|Knock-in Event\s*[:：]?\s*Not Applicable|Knock-in Feature[^.]{0,40}Not Applicable|Kick-in Feature\s*[:：]?\s*(?:N\/A|Not Applicable)|不設生效|不設觸及生效|生效事件\s*[:：]?\s*不適用|觸及生效機制\s*[:：]?\s*不適用/.test(flat)) {
     p.kiType = "None"; p.kiLevel = null;
-  } else if (/Knock-in|生效/.test(flat)) {
-    p.kiType = /Daily Knock-in|每日生效/.test(flat) ? "AKI" : "EKI";
-    m = flat.match(/(?:Knock-in Price|生效價)[^%]{0,120}?([\d]+(?:\.\d+)?)\s*%/);
-    p.kiLevel = m ? parseFloat(m[1]) : null;
+  } else if (/Knock-in|Kick-in|生效|觸及生效/.test(flat)) {
+    if (/Daily Knock-in|Daily Kick-in|每日生效|每日觸及/.test(flat)) p.kiType = "AKI";
+    else {
+      p.kiType = "EKI";
+      if (!/At-Expiry Knock-in|At-Expiry Kick-in|屆滿時生效|屆滿時觸及/.test(flat))
+        p.notes.push("KI 類型唔肯定，暫填 EKI（到期日檢查），請核對係咪 AKI（每日檢查）。");
+    }
+    /* GS 表1 有生效價欄：百分比次序 Strike、KI 交錯，第二個唔同值係 KI */
+    if (/Knock-in Price|生效價/.test(table1) && distinctStrike.length > 1)
+      p.kiLevel = distinctStrike[1];
+    if (p.kiLevel == null)
+      p.kiLevel = tsPercentAfterLabels(flat,
+        ["Knock-in Price:", "Kick-in Price:", "生效價：", "生效價:", "觸及生效價："]);
     if (p.kiLevel == null) p.missing.push("KI 水平 %");
   } else {
     p.kiType = "None"; p.kiLevel = null; p.missing.push("KI 類型（暫填無 KI，請核對）");
   }
-  /* 票息率：每期固定派息率 × 12 = 年率 */
-  m = flat.match(/(?:Fixed Cash Distribution(?:\s+Rate)?|固定現金派息率)\s*[:：]?\s*([\d]+(?:\.\d+)?)\s*%/);
-  if (m) {
-    p.couponPerPeriod = parseFloat(m[1]);
-    p.couponRate = Math.round(p.couponPerPeriod * 12 * 100) / 100;
-  } else p.missing.push("票息率 Coupon");
-  /* 觀察期數 */
-  m = flat.match(/to\s+the\s+(\d+)(?:st|nd|rd|th)?\s+Observation\s+Period/);
-  if (m) p.observationPeriods = Number(m[1]);
-  else {
-    m = flat.match(/至第([一二三四五六七八九十]+)個觀察期/);
-    if (m) p.observationPeriods = tsChineseNumeral(m[1]);
+  /* 票息率：每期固定派息率 × 12 = 年率。各發行商叫法唔同：
+     BNP／GS Fixed Cash Distribution、HSBC Fixed Cash Dividend、
+     UBS 附表2 每期 Fixed Distribution Rate。 */
+  if (p.product === "PBE") {
+    m = flat.match(/(?:Flat Coupon|Flat Cash Distribution|固定票息)[^%\d]{0,60}?([\d]+(?:\.\d+)?)\s*%/i);
+    if (m) {
+      p.couponRate = parseFloat(m[1]);
+      p.notes.push("Flat Coupon 抽到 " + p.couponRate + "%，未乘 12，請核對係年率定全期回報。");
+    }
+    p.couponBarrier = tsPercentAfterLabels(flat,
+      ["Coupon Barrier:", "Coupon Barrier", "票息障礙：", "派息障礙："]);
+    p.callBarrier = tsPercentAfterLabels(flat,
+      ["Call Barrier:", "Call Barrier", "贖回障礙："]);
+    if (p.couponBarrier == null) p.missing.push("Coupon Barrier %（PBE）");
+    if (p.callBarrier == null) {
+      p.missing.push("Call Barrier %（PBE）");
+      if (p.koLevel != null)
+        p.notes.push("抽到自動贖回水平 " + p.koLevel + "%，請確認係咪 Call Barrier 再手填。");
+    }
   }
-  /* Underlying（表1 每行：名稱 代號 市場 相關貨幣 期初價 行使價） */
+  if (p.couponRate == null) {
+    m = flat.match(/(?:Fixed Cash Distribution(?:\s+Rate)?|固定現金派息率|Fixed Cash Dividend Rate|固定現金紅利率|Fixed Distribution Rate|固定派息比率)\s*[:：]?\s*([\d]+(?:\.\d+)?)\s*%/);
+    if (!m && table2) {
+      var schedRates = [], rm;
+      var rateRe = /(?:Fixed|固定)\s+([\d]+(?:\.\d+)?)\s*%/g;
+      while ((rm = rateRe.exec(table2)) !== null) schedRates.push(parseFloat(rm[1]));
+      if (schedRates.length) {
+        m = [null, String(schedRates[0])];
+        var distinctRates = tsDistinct(schedRates);
+        if (distinctRates.length > 1)
+          p.notes.push("termsheet 各期派息率唔同（" + distinctRates.join("%、") +
+            "%），暫填第一期 " + schedRates[0] + "%，請核對。");
+      }
+    }
+    if (m) {
+      p.couponPerPeriod = parseFloat(m[1]);
+      p.couponRate = Math.round(p.couponPerPeriod * 12 * 100) / 100;
+      if (p.product === "PBE")
+        p.notes.push("PBE 票息以每期固定派息率 × 12 填入，請核對係咪 Flat Coupon。");
+    } else p.missing.push(p.product === "PBE" ? "Flat Coupon %" : "票息率 Coupon");
+  }
+  /* 觀察期數 */
+  m = flat.match(/to\s+the\s+(\d+)(?:st|nd|rd|th)?\s+(?:Observation|Calculation)\s+Period/);
+  if (m) p.observationPeriods = Number(m[1]);
+  if (!p.observationPeriods) {
+    m = flat.match(/至第\s*(\d+|[一二三四五六七八九十]+)\s*個(?:觀察期|計算期)/);
+    if (m) p.observationPeriods = /^\d+$/.test(m[1]) ? Number(m[1]) : tsChineseNumeral(m[1]);
+  }
+  if (!p.observationPeriods && table3) {
+    m = table3.match(/(?:^|\n)\s*1\s*-\s*(\d+)\b/);
+    if (m) p.observationPeriods = Number(m[1]);
+  }
+  if (!p.observationPeriods) p.missing.push("觀察期數");
+  /* Underlying：代號格式各異——BNP「9988 HK」、GS／UBS 美股
+     「AMD.OQ」、HSBC「00981.HK」。期初價喺代號同一行第一個價，
+     HSBC 喺下一行、BNP 中文版有時喺上一行。 */
   p.basket = [];
   var seenCodes = {};
   var tsLines = text.split("\n");
-  tsLines.forEach(function (line, lineIdx) {
-    var lm = line.match(/^(.*?)\b(\d{1,5}|[A-Z]{1,6}(?:\.[A-Z])?)\s+(HK|US|UW|UN|UQ|NA)\b\s*(.*)$/);
-    if (!lm) return;
-    var code = lm[2].toUpperCase(), marketTag = lm[3];
-    if (seenCodes[code]) return;
-    var rest = lm[4] || "";
-    var prices = [];
-    var priceRe = /([\d,]+\.\d{2,4})/g, pm;
-    while ((pm = priceRe.exec(rest)) !== null) prices.push(parseFloat(pm[1].replace(/,/g, "")));
-    var prevLineForRow = "";
-    if (prices.length === 0) {
-      /* 中文版有時代號自己一行、名稱同價格喺上一行 */
-      prevLineForRow = tsLines[lineIdx - 1] || "";
-      while ((pm = priceRe.exec(prevLineForRow)) !== null)
-        prices.push(parseFloat(pm[1].replace(/,/g, "")));
-      if (prices.length === 0) return;
+  var coverNames = {};
+  tsLines.forEach(function (line) {
+    var cm = line.trim().match(/^(.{2,60}?)\s+-\s+(\d{1,5}\.HK|[A-Z]{1,6}\.OQ)\s*$/);
+    if (cm && !coverNames[cm[2].toUpperCase()]) coverNames[cm[2].toUpperCase()] = cm[1].trim();
+  });
+  function pricesIn(s) {
+    var out = [], pm;
+    var re = /([\d,]+\.\d{2,4})/g;
+    while ((pm = re.exec(s)) !== null) {
+      if (s.charAt(pm.index + pm[0].length) === "%") continue;
+      out.push(parseFloat(pm[1].replace(/,/g, "")));
     }
-    /* 只收表1 範圍入面嘅行（用代號喺 table1 出現嚟確認） */
-    if (table1 && table1.indexOf(code + " " + marketTag) < 0 &&
-        table1.indexOf(code + marketTag) < 0) return;
-    seenCodes[code] = true;
-    var name = lm[1].replace(/\s+/g, " ").trim()
-      .replace(/^(Reference Stock|參考股票|Stock Code|股份代號)\s*/i, "");
-    if (!name && prevLineForRow)
-      name = prevLineForRow.split(/\s{2,}|\t/)[0].replace(/\s+/g, " ").trim();
-    var nextLine = (tsLines[lineIdx + 1] || "").trim();
-    var cont = nextLine.match(/^(司|Ltd\.?|Limited|Inc\.?|Corporation)(\s|\(|$)/);
-    if (cont) name += (/^[\u4e00-\u9fff]/.test(cont[1]) ? "" : " ") + cont[1];
-    p.basket.push({
-      code: code, market: marketTag === "HK" ? "HK" : "US",
-      stockName: name, initialPrice: prices[0]
-    });
+    return out.filter(function (v) { return isFinite(v) && v > 0; });
+  }
+  function cleanNamePart(s) {
+    return String(s || "").replace(/\s+/g, " ").trim()
+      .replace(/^\d+\s+/, "")
+      .replace(/^(Shares of the|Listed Entity|Reference Stock|參考股票|公司股份|上市實體的股份|Stock Code|股份代號|股票代號)\s*/i, "")
+      .replace(/^Company\s+(?=[A-Z])/, "")
+      .replace(/\b(Initial Spot Price|Stock|Market|NASDAQ|NYSE)\b/g, "")
+      .replace(/\s+/g, " ").trim();
+  }
+  tsLines.forEach(function (line, lineIdx) {
+    var codeRe = /(\d{1,5})\.HK\b|([A-Z]{1,6})\.OQ\b|\b(\d{1,5}|[A-Z]{1,6})\s+(HK|US|UW|UN|UQ|NA)\b/g;
+    var lm;
+    while ((lm = codeRe.exec(line)) !== null) {
+      var rawCode = (lm[1] || lm[2] || lm[3]).toUpperCase();
+      var market = lm[1] ? "HK" : lm[2] ? "US" : (lm[4] === "HK" ? "HK" : "US");
+      var code = market === "HK" && /^\d+$/.test(rawCode)
+        ? String(Number(rawCode)) : rawCode;
+      var seenKey = market + ":" + code;
+      if (seenCodes[seenKey]) continue;
+      var prices = pricesIn(line.slice(lm.index + lm[0].length));
+      if (prices.length === 0) prices = pricesIn(tsLines[lineIdx + 1] || "");
+      if (prices.length === 0) prices = pricesIn(tsLines[lineIdx - 1] || "");
+      if (prices.length === 0) continue;
+      seenCodes[seenKey] = true;
+      var name = coverNames[lm[0].toUpperCase()] || cleanNamePart(line.slice(0, lm.index));
+      if (!name) {
+        var prev = (tsLines[lineIdx - 1] || "").trim();
+        name = cleanNamePart(prev.split(/\s+(?:[A-Z]{3}\b|港元|美元|澳元)/)[0]);
+      }
+      if (!coverNames[lm[0].toUpperCase()]) {
+        for (var j = 1; j <= 3; j++) {
+          var contLine = (tsLines[lineIdx + j] || "").trim();
+          if (!contLine || /[:：]/.test(contLine)) break;
+          if (/(\d{1,5}\.HK|[A-Z]{1,6}\.OQ|\b\d{1,5}\s+HK\b)/.test(contLine)) break;
+          var frag = cleanNamePart(contLine.split(/[\d(（)）^]/)[0]);
+          if (!frag) continue;
+          if (frag.length > 32) break;
+          if (/^(的|美元|港元|澳元|歐元|英鎊|日圓|人民幣|納斯達克股票市場|紐約證券交易所|香港交易所)$/.test(frag) ||
+              /現貨價|的$/.test(frag)) break;
+          if (!/^[A-Za-z][A-Za-z .,&'-]*$/.test(frag) &&
+              !/^[\u4e00-\u9fff]+$/.test(frag)) break;
+          if (/^(USD|HKD|AUD|EUR|GBP|JPY|The|Table|Schedule|Fixed)$/i.test(frag) ||
+              /^(Applicable|Observation|Reference|Exercise|Knock|Call|Settlement|Trade|Issue|Expiry)/.test(frag)) break;
+          name += (/[\u4e00-\u9fff]$/.test(name) || /^[\u4e00-\u9fff]/.test(frag)
+            ? "" : " ") + frag;
+        }
+      }
+      p.basket.push({
+        code: code, market: market,
+        stockName: name, initialPrice: prices[0]
+      });
+    }
   });
   if (p.basket.length === 0) p.missing.push("相關股票（代號／期初價）");
   if (p.basket.length > 4) {
@@ -3173,6 +3377,8 @@ function termsheetDraft(p) {
   d.kiType = p.kiType || "None";
   d.kiLevel = p.kiLevel != null ? p.kiLevel : null;
   d.couponRate = p.couponRate != null ? p.couponRate : null;
+  d.couponBarrier = p.couponBarrier != null ? p.couponBarrier : null;
+  d.callBarrier = p.callBarrier != null ? p.callBarrier : null;
   if (p.basket && p.basket.length) {
     d.basket = p.basket.map(function (u) {
       return { code: u.code, market: u.market, stockName: u.stockName || "",
@@ -3197,6 +3403,11 @@ function handleTermsheetFile(file) {
     var p = parseTermsheetText(text);
     var parsedBits = [];
     if (p.issuerCode) parsedBits.push(p.issuerCode);
+    if (p.isin && p.isin !== p.issuerCode) parsedBits.push("ISIN " + p.isin);
+    if (p.koLevel != null && p.product !== "PBE") parsedBits.push("KO " + p.koLevel + "%");
+    if (p.strikeRatio != null) parsedBits.push("Strike " + p.strikeRatio + "%");
+    if (p.kiType && p.kiType !== "None" && p.kiLevel != null)
+      parsedBits.push(p.kiType + " " + p.kiLevel + "%");
     if (p.basket.length) parsedBits.push(p.basket.map(function (u) { return u.code; }).join("、"));
     if (p.observationPeriods) parsedBits.push(p.observationPeriods + " 期觀察期");
     if (p.denomination) parsedBits.push("面值 " + (p.currency || "") + " " +
