@@ -11,7 +11,50 @@
     <meta name="apple-mobile-web-app-title" content="ELI 記錄" />
     <meta name="application-name" content="ELI 記錄" />
     <meta name="description" content="FCN / PBE 客戶 ELI 交易記錄（分享版）" />
-    <script>try{var __t=localStorage.getItem("eli-fenxiang-theme-v1");if(__t&&__t!=="system")document.documentElement.setAttribute("data-theme",__t);}catch(e){}</script>
+    <script>
+      /* 開頁前先套用已存主題避免閃色；"holiday" 要即刻按日期解析成
+         當期節日配色（邏輯同主程式 currentHoliday 一致，改嗰邊要同步改呢度）。
+         農曆日期表 2025–2030：[農曆新年、端午、中秋]。 */
+      function __holId() {
+        var L = {2025:["01-29","05-31","10-06"],2026:["02-17","06-19","09-25"],
+          2027:["02-06","06-09","09-15"],2028:["01-26","05-28","10-03"],
+          2029:["02-13","06-16","09-22"],2030:["02-03","06-05","09-12"]};
+        var now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        var list = [];
+        for (var y = now.getFullYear() - 1; y <= now.getFullYear() + 1; y++) {
+          var a = y % 19, b = Math.floor(y / 100), c = y % 100,
+            d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25),
+            g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30,
+            i = Math.floor(c / 4), k = c % 4,
+            l = (32 + 2 * e + 2 * i - h - k) % 7,
+            m = Math.floor((a + 11 * h + 22 * l) / 451),
+            em = Math.floor((h + l - 7 * m + 114) / 31),
+            ed = ((h + l - 7 * m + 114) % 31) + 1;
+          list.push(["newyear", y, 1, 1], ["valentine", y, 2, 14],
+            ["easter", y, em, ed], ["halloween", y, 10, 31], ["christmas", y, 12, 25]);
+          if (L[y]) {
+            var ids = ["cny", "dragonboat", "midautumn"];
+            for (var j = 0; j < 3; j++) {
+              var p = L[y][j].split("-");
+              list.push([ids[j], y, Number(p[0]), Number(p[1])]);
+            }
+          }
+        }
+        var best = null, next = null;
+        list.forEach(function (x) {
+          var diff = Math.round((new Date(x[1], x[2] - 1, x[3]) - today) / 86400000);
+          if (diff <= 14 && diff >= -3) {
+            if (!best || Math.abs(diff) < Math.abs(best[1])) best = [x[0], diff];
+          } else if (diff > 0 && (!next || diff < next[1])) next = [x[0], diff];
+        });
+        return (best || next || ["christmas"])[0];
+      }
+      try {
+        var __t = localStorage.getItem("eli-fenxiang-theme-v1");
+        if (__t === "holiday") __t = "hol-" + __holId();
+        if (__t && __t !== "system") document.documentElement.setAttribute("data-theme", __t);
+      } catch (e) {}
+    </script>
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" sizes="180x180" href="image.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="image.png" />
@@ -87,12 +130,71 @@
         --dim:#cdaab2; --border:#5a2a36; --accent:#e8a2b0; --on-accent:#2a0d13;
         --gold:#d9b45c; --gold-ink:#e3c878; --on-gold:#1c1206;
         --up:#32d583; --down:#ff8a7a; --blue:#a8c4ff; --teal:#2dd4bf; }
+      /* 期間限定・初號機：深紫底、螢光綠重點（--gold 位）、橙色點綴
+         （--accent 位）。提醒格仔：有數目 = 螢光綠外框淡底＋綠字，
+         選中 = 螢光綠實心底＋深色字＋白內框＋剔號，一眼分到；
+         紅色警告用亮紅喺深紫底上保持清晰。 */
+      :root[data-theme="eva"] { color-scheme: dark;
+        --bg:#1a0b2e; --surface:#2b1650; --surface2:#3a1f68; --text:#f5f0ff;
+        --dim:#c9b8e8; --border:#5a3a8a; --accent:#ff7b1c; --on-accent:#1a0b00;
+        --gold:#8cff00; --gold-ink:#a6ff4d; --on-gold:#102500;
+        --up:#3dff7a; --down:#ff7a6e; --blue:#82c7ff; --teal:#4de8d0; }
+      :root[data-theme="eva"] h1 { color:var(--gold-ink); }
+      :root[data-theme="eva"] #toast.err { color:#2b0a06; }
+      :root[data-theme="eva"] ::selection { background:var(--gold); color:var(--on-gold); }
+      /* 節日限定（自動）：applyTheme 按日期將 data-theme 設成
+         hol-<節日>，選擇本身存 "holiday"。每款沿用同一套變數，
+         格仔有數目（--gold 外框淡底）／選中（--gold 實心底＋
+         --on-gold 字）同紅色警告（--down）喺每款都分得開。 */
+      :root[data-theme="hol-christmas"] { color-scheme: dark;
+        --bg:#0a2418; --surface:#123524; --surface2:#1a4630; --text:#f2f7f0;
+        --dim:#b9d2c0; --border:#2c5f43; --accent:#c62828; --on-accent:#ffffff;
+        --gold:#e3b341; --gold-ink:#f0c75e; --on-gold:#241a00;
+        --up:#4ade80; --down:#ff8a7a; --blue:#93c5fd; --teal:#5eead4; }
+      :root[data-theme="hol-newyear"] { color-scheme: dark;
+        --bg:#14100a; --surface:#211a10; --surface2:#2e2415; --text:#faf3e3;
+        --dim:#d8c9a8; --border:#4d3d22; --accent:#d32f2f; --on-accent:#ffffff;
+        --gold:#f2c14e; --gold-ink:#f6cd6b; --on-gold:#241a00;
+        --up:#4ade80; --down:#ff8a7a; --blue:#93c5fd; --teal:#5eead4; }
+      :root[data-theme="hol-cny"] { color-scheme: dark;
+        --bg:#3d0a0a; --surface:#571111; --surface2:#6e1a1a; --text:#fff5e6;
+        --dim:#f0c9a8; --border:#8a3434; --accent:#ffdf8e; --on-accent:#3d0a0a;
+        --gold:#ffd166; --gold-ink:#ffd166; --on-gold:#3d0a0a;
+        --up:#6ee7a0; --down:#ffb199; --blue:#a5c8ff; --teal:#7de8d8; }
+      :root[data-theme="hol-valentine"] { color-scheme: dark;
+        --bg:#2b0f1e; --surface:#3f1730; --surface2:#522040; --text:#fff0f6;
+        --dim:#eec2d6; --border:#7a3a5c; --accent:#ff5c8a; --on-accent:#2b0f1e;
+        --gold:#ffb3c9; --gold-ink:#ffc2d4; --on-gold:#3f0f24;
+        --up:#6ee7a0; --down:#ff9d8a; --blue:#a5c8ff; --teal:#7de8d8; }
+      :root[data-theme="hol-easter"] { color-scheme: light;
+        --bg:#f6f1fb; --surface:#ffffff; --surface2:#efe7f7; --text:#3d2b52;
+        --dim:#6f5b8a; --border:#ddd0ee; --accent:#7c5cbf; --on-accent:#ffffff;
+        --gold:#d98a1f; --gold-ink:#9a5b00; --on-gold:#2b1a00;
+        --up:#1a7f4b; --down:#c62f2f; --blue:#2f5fc6; --teal:#0f766e; }
+      :root[data-theme="hol-dragonboat"] { color-scheme: dark;
+        --bg:#06231f; --surface:#0b352e; --surface2:#11463d; --text:#eafff8;
+        --dim:#a9d8cb; --border:#1f6657; --accent:#2fbf9b; --on-accent:#04231c;
+        --gold:#e8c95a; --gold-ink:#f0d67c; --on-gold:#241d00;
+        --up:#4ade80; --down:#ff8a7a; --blue:#8fd0ff; --teal:#4de8d0; }
+      :root[data-theme="hol-midautumn"] { color-scheme: dark;
+        --bg:#0a1633; --surface:#12224d; --surface2:#1a2f66; --text:#f4f7ff;
+        --dim:#b3c2e8; --border:#2c447e; --accent:#f2b63c; --on-accent:#241a00;
+        --gold:#ffd166; --gold-ink:#ffd98a; --on-gold:#2b1d00;
+        --up:#4ade80; --down:#ff8a7a; --blue:#93c5fd; --teal:#5eead4; }
+      :root[data-theme="hol-halloween"] { color-scheme: dark;
+        --bg:#0d0a08; --surface:#1c1510; --surface2:#2a1f16; --text:#fff4e6;
+        --dim:#d8bfa8; --border:#4d3822; --accent:#ff7b1c; --on-accent:#1a0b00;
+        --gold:#b388ff; --gold-ink:#c9a8ff; --on-gold:#1e0a33;
+        --up:#4ade80; --down:#ff7a6e; --blue:#93c5fd; --teal:#5eead4; }
+      :root[data-theme^="hol-"]:not([data-theme="hol-easter"]) #toast.err { color:#2b0a06; }
       /* theme picker */
       #themePicker { display:none; position:fixed; inset:0; z-index:130;
         background:rgba(4,12,24,.55); align-items:flex-end; justify-content:center; }
       #themePicker.on { display:flex; }
       .theme-sheet { background:var(--surface); color:var(--text); width:100%;
         max-width:520px; border-radius:16px 16px 0 0; padding:18px;
+        max-height:88vh; max-height:88dvh; overflow-y:auto;
+        -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
         padding-bottom:max(18px, env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)); }
       @media (min-width:640px){ #themePicker{align-items:center} .theme-sheet{border-radius:16px} }
       .theme-opt { display:flex; align-items:center; gap:12px; width:100%;
@@ -104,6 +206,9 @@
       .theme-opt .sw { width:20px; height:20px; border-radius:50%;
         border:1px solid var(--border); display:inline-block; }
       .theme-opt .tick { margin-left:auto; font-weight:800; color:var(--gold-ink); }
+      .theme-limited { display:inline-block; background:#ff7b1c; color:#1a0b00;
+        font-size:11px; font-weight:800; line-height:1.5; padding:0 7px;
+        border-radius:999px; vertical-align:1px; margin-left:2px; }
       .head-row { display:flex; align-items:flex-start; gap:8px; flex-wrap:wrap; }
       .head-row .spacer { flex:1; }
       * { box-sizing: border-box; }
@@ -5358,6 +5463,8 @@ function openFeedback() {
 var THEME_KEY = "eli-fenxiang-theme-v1";
 var THEMES = [
   { id: "system", label: "跟系統", desc: "跟電話／電腦深淺色", sw: ["#f4f6f9", "#0b1522", "#d9b45c"] },
+  { id: "eva", label: "初號機", limited: true, desc: "深紫底、螢光綠重點、橙色點綴", sw: ["#2b1650", "#8cff00", "#ff7b1c"] },
+  { id: "holiday", label: "節日限定（自動）", desc: "自動跟最近節日轉配色", sw: ["#123524", "#c62828", "#e3b341"] },
   { id: "navy", label: "深藍金", desc: "深藍底金色點綴", sw: ["#0b1522", "#152238", "#d9b45c"] },
   { id: "grey", label: "深灰", desc: "中性深灰", sw: ["#17181a", "#222428", "#c9a86a"] },
   { id: "black", label: "純黑", desc: "OLED 純黑底", sw: ["#000000", "#17171a", "#d9b45c"] },
@@ -5365,6 +5472,67 @@ var THEMES = [
   { id: "green", label: "深綠", desc: "深綠底金色點綴", sw: ["#0a1f18", "#122b21", "#d9b45c"] },
   { id: "burgundy", label: "酒紅", desc: "酒紅底金色點綴", sw: ["#220d12", "#33141c", "#d9b45c"] }
 ];
+/* 節日限定（自動）：節日前 14 日至後 3 日用該節日配色（兩個節日
+   期間重疊就用日子最接近嗰個），期間外用下一個節日配色。
+   農曆節日用日期表（2025–2030，[農曆新年、端午、中秋]，已對照
+   曆法資料核實；2030 年後要更新張表），復活節用 computus 計。
+   頁首即時套用主題嘅 __holId 同呢度邏輯一致，改要兩邊一齊改。 */
+var HOLIDAY_LUNAR = {
+  2025: ["01-29", "05-31", "10-06"], 2026: ["02-17", "06-19", "09-25"],
+  2027: ["02-06", "06-09", "09-15"], 2028: ["01-26", "05-28", "10-03"],
+  2029: ["02-13", "06-16", "09-22"], 2030: ["02-03", "06-05", "09-12"]
+};
+var HOLIDAYS = {
+  newyear: { name: "新年", sw: ["#211a10", "#d32f2f", "#f2c14e"] },
+  cny: { name: "農曆新年", sw: ["#571111", "#ffd166", "#ffdf8e"] },
+  valentine: { name: "情人節", sw: ["#3f1730", "#ff5c8a", "#ffb3c9"] },
+  easter: { name: "復活節", sw: ["#efe7f7", "#7c5cbf", "#d98a1f"] },
+  dragonboat: { name: "端午節", sw: ["#0b352e", "#2fbf9b", "#e8c95a"] },
+  midautumn: { name: "中秋節", sw: ["#12224d", "#f2b63c", "#ffd166"] },
+  halloween: { name: "萬聖節", sw: ["#1c1510", "#ff7b1c", "#b388ff"] },
+  christmas: { name: "聖誕節", sw: ["#123524", "#c62828", "#e3b341"] }
+};
+function easterSunday(y) {
+  var a = y % 19, b = Math.floor(y / 100), c = y % 100,
+    d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25),
+    g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30,
+    i = Math.floor(c / 4), k = c % 4,
+    l = (32 + 2 * e + 2 * i - h - k) % 7,
+    m = Math.floor((a + 11 * h + 22 * l) / 451),
+    month = Math.floor((h + l - 7 * m + 114) / 31),
+    day = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(y, month - 1, day);
+}
+function currentHoliday() {
+  var now = new Date();
+  var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  var list = [];
+  for (var y = now.getFullYear() - 1; y <= now.getFullYear() + 1; y++) {
+    list.push({ id: "newyear", date: new Date(y, 0, 1) });
+    list.push({ id: "valentine", date: new Date(y, 1, 14) });
+    list.push({ id: "easter", date: easterSunday(y) });
+    list.push({ id: "halloween", date: new Date(y, 9, 31) });
+    list.push({ id: "christmas", date: new Date(y, 11, 25) });
+    if (HOLIDAY_LUNAR[y]) {
+      var ids = ["cny", "dragonboat", "midautumn"];
+      for (var j = 0; j < 3; j++) {
+        var p = HOLIDAY_LUNAR[y][j].split("-");
+        list.push({ id: ids[j], date: new Date(y, Number(p[0]) - 1, Number(p[1])) });
+      }
+    }
+  }
+  var best = null, next = null;
+  list.forEach(function (x) {
+    var diff = Math.round((x.date - today) / 86400000);
+    x.diff = diff;
+    if (diff <= 14 && diff >= -3) {
+      if (!best || Math.abs(diff) < Math.abs(best.diff)) best = x;
+    } else if (diff > 0 && (!next || diff < next.diff)) next = x;
+  });
+  var picked = best || next || { id: "christmas", date: new Date(now.getFullYear(), 11, 25), diff: 0 };
+  return { id: picked.id, name: HOLIDAYS[picked.id].name,
+    sw: HOLIDAYS[picked.id].sw, date: picked.date, diff: picked.diff };
+}
 function currentTheme() {
   try {
     var t = storageOK ? localStorage.getItem(THEME_KEY) : null;
@@ -5374,6 +5542,8 @@ function currentTheme() {
 function applyTheme(id, save) {
   if (!THEMES.some(function (x) { return x.id === id; })) id = "system";
   if (id === "system") document.documentElement.removeAttribute("data-theme");
+  else if (id === "holiday")
+    document.documentElement.setAttribute("data-theme", "hol-" + currentHoliday().id);
   else document.documentElement.setAttribute("data-theme", id);
   if (save) {
     try { if (storageOK) localStorage.setItem(THEME_KEY, id); } catch (e) { /* pref only */ }
@@ -5388,13 +5558,22 @@ function openThemePicker() {
     "<h3>主題配色</h3>" +
     '<p class="small dim">選擇會存喺本機，重新開 app 保持。</p>' +
     THEMES.map(function (t) {
+      var desc = t.desc, sw = t.sw;
+      if (t.id === "holiday") {
+        var h = currentHoliday();
+        desc = "而家：" + h.name + "配色（" + (h.date.getMonth() + 1) + "月" +
+          h.date.getDate() + "日）· 自動跟最近節日";
+        sw = h.sw;
+      }
       return '<button class="theme-opt' + (t.id === cur ? " sel" : "") +
         '" data-action="theme-pick" data-theme="' + t.id +
         '" aria-pressed="' + (t.id === cur ? "true" : "false") + '">' +
-        '<span class="swatches">' + t.sw.map(function (c) {
+        '<span class="swatches">' + sw.map(function (c) {
           return '<span class="sw" style="background:' + c + '"></span>';
         }).join("") + "</span>" +
-        "<span>" + t.label + '<br><span class="small dim">' + t.desc + "</span></span>" +
+        "<span>" + t.label +
+        (t.limited ? ' <span class="theme-limited">期間限定</span>' : "") +
+        '<br><span class="small dim">' + desc + "</span></span>" +
         (t.id === cur ? '<span class="tick">✓</span>' : "") + "</button>";
     }).join("") +
     '<div class="fileline" style="margin-top:14px"><button class="btn primary" data-action="theme-close">完成</button></div>';
