@@ -153,6 +153,45 @@
       }
       .alert-item:first-of-type { border-top: none; }
       .alert-item button { background: none; border: none; color: inherit; text-align: left; padding: 4px 0; width: 100%; }
+      /* 提醒行：左邊「已跟進」格仔，右邊內容（撳內容跳去該筆記錄） */
+      .alert-row { display: flex; gap: 8px; align-items: flex-start; border-radius: 8px;
+        transition: opacity .45s ease, background .45s ease; }
+      .alert-row > button { flex: 1; width: auto; min-width: 0; }
+      .follow-check {
+        display: flex; flex-direction: column; align-items: center; gap: 2px;
+        min-width: 48px; min-height: 48px; padding: 5px 2px; cursor: pointer;
+        color: var(--dim); font-size: 11px; line-height: 1.2; text-align: center;
+      }
+      .follow-check input { width: 24px; height: 24px; margin: 0; accent-color: var(--gold); cursor: pointer; }
+      .alert-row.just-done { opacity: .35; pointer-events: none; }
+      .alert-row.just-done .alert-msg { text-decoration: line-through; }
+      .alert-row.just-undone { background: color-mix(in srgb, var(--gold) 16%, transparent); pointer-events: none; }
+      .alert-row.done-item > button { opacity: .6; }
+      .done-date { color: var(--gold-ink); font-size: 12px; font-weight: 600; }
+      .done-toggle {
+        width: 100%; text-align: left; background: none; border: none;
+        border-top: 1px solid var(--border); margin-top: 6px; padding: 10px 2px 2px;
+        color: var(--dim); font-size: 13.5px; font-weight: 600;
+      }
+      @media (prefers-reduced-motion: reduce) { .alert-row { transition: none; } }
+      /* 每張 ELI 卡頭嘅「已跟進」格仔：同提醒清單同步，
+         剔咗該卡目前所有提醒一齊由清單同計數消失 */
+      .card-follow {
+        display: inline-flex; align-items: center; gap: 7px; cursor: pointer;
+        min-height: 40px; padding: 6px 12px; border-radius: 999px;
+        border: 1.5px solid var(--gold); font-weight: 700; font-size: 13.5px;
+        background: color-mix(in srgb, var(--gold) 14%, var(--surface));
+        transition: opacity .45s ease, background .45s ease;
+      }
+      .card-follow input { width: 22px; height: 22px; margin: 0; accent-color: var(--gold); cursor: pointer; }
+      .card-follow .cf-date { font-weight: 500; font-size: 12px; color: var(--dim); }
+      .card-follow.is-done {
+        border-color: var(--border); background: var(--surface2);
+        color: var(--dim); font-weight: 600;
+      }
+      .card-follow.just-done { opacity: .45; pointer-events: none; }
+      .card-follow.just-undone { background: color-mix(in srgb, var(--gold) 30%, var(--surface)); pointer-events: none; }
+      @media (prefers-reduced-motion: reduce) { .card-follow { transition: none; } }
 
       .badge {
         display: inline-block; padding: 1px 8px; border-radius: 999px;
@@ -339,12 +378,14 @@
 
       <section class="panel" aria-label="提醒">
         <h2>提醒 / 需要跟進</h2>
+        <p class="small dim" style="margin:-4px 0 10px">跟進完剔「已跟進」（呢度逐項剔，或者喺下面張 ELI 卡頭一次過剔晒），嗰項會由清單同上面計數消失，移去下面「已跟進」區；同一產品之後出現新類別提醒，會照樣顯示。</p>
         <div class="tiles" id="tiles"></div>
         <div class="banner" id="alertBanner">
           <span id="alertBannerText"></span>
           <button class="btn sm" data-action="clear-alert-filter">顯示全部</button>
         </div>
         <div id="alertList"></div>
+        <div id="doneWrap"></div>
       </section>
 
       <div class="toolbar">
@@ -472,6 +513,14 @@ function persist() {
     toast("呢個瀏覽器環境用唔到裝置儲存，記錄只會暫存到你閂頁為止，請即刻匯出 JSON 備份。", true);
     return;
   }
+  try { localStorage.setItem(LS_KEY, raw); }
+  catch (e) { toast("儲存失敗（" + errText(e) + "），請即刻匯出 JSON 備份。", true); }
+}
+/* 剔「已跟進」呢類細改動用靜默儲存，唔好每次都彈儲存提示；
+   真係寫唔入裝置先出聲。用唔到裝置儲存嗰陣頁頂已有警告。 */
+function persistQuiet() {
+  var raw = JSON.stringify(trades);
+  if (!storageOK) { memStore = raw; return; }
   try { localStorage.setItem(LS_KEY, raw); }
   catch (e) { toast("儲存失敗（" + errText(e) + "），請即刻匯出 JSON 備份。", true); }
 }
@@ -1339,8 +1388,36 @@ function buildAlerts(list, today) {
   return alerts;
 }
 
+/* 「已跟進」剔選：存喺記錄本身 t.followedUp = { 提醒類別: 剔選日期 }，
+   跟記錄＋類別綁定，經裝置儲存保留，JSON 備份亦一齊走。
+   剔咗嘅類別唔再入提醒清單同格仔計數，移去「已跟進」區；
+   同一記錄之後出現新類別提醒（例如 NEAR CALL 之後變 EARLY CALL、
+   30 日內到期之後變 OVERDUE）唔受舊剔影響，照樣顯示。
+   取消剔選即回復提醒。 */
+function sanitizeFollowedUp(raw) {
+  var out = {};
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    ALERT_ORDER.forEach(function (k) {
+      if (typeof raw[k] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw[k])) out[k] = raw[k];
+    });
+  }
+  return out;
+}
+function followedUpDateOf(t, type) {
+  return t && t.followedUp && typeof t.followedUp === "object" ? t.followedUp[type] || null : null;
+}
+function splitAlerts(alerts) {
+  var open = [], done = [];
+  alerts.forEach(function (a) {
+    var t = trades.find(function (x) { return x.id === a.id; });
+    var d = followedUpDateOf(t, a.type);
+    if (d) { a.followedDate = d; done.push(a); } else open.push(a);
+  });
+  return { open: open, done: done };
+}
+
 /* ================= UI state ================= */
-var ui = { q: "", lifecycle: "all", alertFilter: null };
+var ui = { q: "", lifecycle: "all", alertFilter: null, showDone: false };
 var editingId = null;
 /* 到期匯率自動拉取狀態（今次開 app 內）：attempted 防止重複拉／無限 render，
    fetching 俾張卡顯示「拉取緊」。人手改匯率會清走對應 attempted。 */
@@ -1374,9 +1451,9 @@ function render() {
   sanitizeAllTradePrices();
   var today = todayISO();
   renderStrip(today);
-  var alerts = buildAlerts(trades, today);
-  renderTiles(alerts);
-  renderAlertList(alerts);
+  var split = splitAlerts(buildAlerts(trades, today));
+  renderTiles(split.open);
+  renderAlertList(split.open, split.done);
   renderChips(today);
   renderCcy(today);
   ensureDeliveryFx(today);
@@ -1424,21 +1501,39 @@ function renderTiles(alerts) {
       "而家睇緊：" + ALERT_TYPE_LABELS[ui.alertFilter] + "（" + n + " 筆）";
   } else banner.classList.remove("on");
 }
-function renderAlertList(alerts) {
+function alertItemHtml(a, isDone) {
+  var t = trades.find(function (x) { return x.id === a.id; });
+  var who = t ? esc(t.clientName) + " · " + esc(t.issuer) + " " + esc(t.product) +
+    (t.issuerCode ? " " + esc(t.issuerCode) : "") : "";
+  var aria = (isDone ? "取消已跟進，回復提醒：" : "標記已跟進：") + who + " " + a.label;
+  return '<div class="alert-item alert-row' + (isDone ? " done-item" : "") + '">' +
+    '<label class="follow-check"><input type="checkbox" class="follow-box" data-id="' + a.id +
+      '" data-type="' + a.type + '"' + (isDone ? " checked" : "") +
+      ' aria-label="' + esc(aria) + '" /><span>已跟進</span></label>' +
+    '<button data-action="goto-trade" data-id="' + a.id + '">' +
+    '<span class="badge ' + a.cls + '">' + a.label + "</span> " +
+    "<b>" + who + "</b><br><span class='dim alert-msg'>" + esc(a.message) + "</span>" +
+    (isDone ? '<br><span class="done-date">已跟進 · ' + esc(a.followedDate || "") + "</span>" : "") +
+    "</button></div>";
+}
+function renderAlertList(openAlerts, doneAlerts) {
   var box = document.getElementById("alertList");
-  var list = ui.alertFilter ? alerts.filter(function (a) { return a.type === ui.alertFilter; }) : alerts;
+  var list = ui.alertFilter ? openAlerts.filter(function (a) { return a.type === ui.alertFilter; }) : openAlerts;
+  var doneList = ui.alertFilter ? doneAlerts.filter(function (a) { return a.type === ui.alertFilter; }) : doneAlerts;
   if (list.length === 0) {
     box.innerHTML = '<p class="dim small" style="margin:10px 0 0">' +
-      (ui.alertFilter ? "呢個分類暫時冇需要跟進嘅產品。" : "暫時冇需要跟進嘅產品。") + "</p>";
-    return;
+      (ui.alertFilter ? "呢個分類暫時冇需要跟進嘅產品。" : "暫時冇需要跟進嘅產品。") +
+      (doneList.length > 0 ? "（已跟進 " + doneList.length + " 項喺下面。）" : "") + "</p>";
+  } else {
+    box.innerHTML = list.map(function (a) { return alertItemHtml(a, false); }).join("");
   }
-  box.innerHTML = list.map(function (a) {
-    var t = trades.find(function (x) { return x.id === a.id; });
-    var who = t ? esc(t.clientName) + " · " + esc(t.issuer) + " " + esc(t.product) : "";
-    return '<div class="alert-item"><button data-action="goto-trade" data-id="' + a.id + '">' +
-      '<span class="badge ' + a.cls + '">' + a.label + "</span> " +
-      "<b>" + who + "</b><br><span class='dim'>" + esc(a.message) + "</span></button></div>";
-  }).join("");
+  var doneWrap = document.getElementById("doneWrap");
+  if (doneList.length === 0) { doneWrap.innerHTML = ""; return; }
+  doneWrap.innerHTML =
+    '<button class="done-toggle" data-action="toggle-done" aria-expanded="' + (ui.showDone ? "true" : "false") + '">' +
+    (ui.showDone ? "▾" : "▸") + " 已跟進（" + doneList.length + "）" +
+    '<span class="dim" style="font-weight:400"> — 取消剔選可回復提醒</span></button>' +
+    (ui.showDone ? doneList.map(function (a) { return alertItemHtml(a, true); }).join("") : "");
 }
 function renderChips(today) {
   var stages = [["all", "全部"]];
@@ -1493,6 +1588,8 @@ function renderList(today) {
     return;
   }
   box.innerHTML = list.map(function (t) { return tradeCard(t, today); }).join("");
+  /* 半剔狀態（部分提醒類別已跟進）要喺 DOM 度 set，HTML 寫唔到 */
+  box.querySelectorAll(".follow-card-box[data-partial]").forEach(function (b) { b.indeterminate = true; });
 }
 
 function dateRow(label, iso, today, showDays) {
@@ -1514,10 +1611,36 @@ function tradeCard(t, today) {
   var worst = worstEntryOf(t);
   var delivered = life.stage === "settled" ? deliveredEntryOf(t, today) : null;
 
+  /* 卡頭「已跟進」格仔：只喺呢隻 ELI 目前有提醒嗰陣先出現。
+     剔咗 = 目前所有提醒類別一齊標記已跟進（由提醒清單同格仔
+     計數消失）；之後出現新類別提醒唔受影響，格仔會變返未剔。
+     部分類別已喺清單剔咗、部分未剔嗰陣出半剔狀態。 */
+  var cardAlerts = buildAlerts([t], today);
+  var cardOpen = cardAlerts.filter(function (a) { return !followedUpDateOf(t, a.type); });
+  var cardDone = cardAlerts.filter(function (a) { return !!followedUpDateOf(t, a.type); });
+  var followPill = "";
+  if (cardAlerts.length > 0) {
+    var allDone = cardOpen.length === 0;
+    var partial = !allDone && cardDone.length > 0;
+    var latestDone = cardDone.map(function (a) { return followedUpDateOf(t, a.type); }).sort().pop();
+    var pillTitle = allDone
+      ? "已跟進（" + cardDone.map(function (a) { return a.label; }).join("、") + "）— 取消剔選可回復提醒"
+      : "剔咗之後，呢隻 ELI 嘅提醒（" + cardOpen.map(function (a) { return a.label; }).join("、") +
+        "）會由提醒清單同格仔計數消失";
+    followPill = '<label class="card-follow' + (allDone ? " is-done" : "") + '" title="' + esc(pillTitle) + '">' +
+      '<input type="checkbox" class="follow-card-box" data-id="' + t.id + '"' +
+      (allDone ? " checked" : "") + (partial ? ' data-partial="1"' : "") +
+      ' aria-label="' + esc((allDone ? "取消已跟進，回復提醒：" : "標記已跟進：") +
+        (t.issuerCode || t.clientName) + " " + cardAlerts.map(function (a) { return a.label; }).join("、")) + '" />' +
+      "<span>已跟進</span>" +
+      (allDone && latestDone ? '<span class="cf-date">' + esc(latestDone) + "</span>" : "") +
+      "</label>";
+  }
+
   var head = '<div class="card-head"><span class="code">' + esc(t.issuerCode || "（未填發行商編號）") + "</span>" +
     '<span class="badge b-dim">' + esc(t.product) + "</span>" +
     '<span class="who">' + esc(t.clientName) + " · " + esc(t.issuer) + " · RM " + esc(t.rmName || "—") + "</span>" +
-    '<span class="spacer"></span>' +
+    '<span class="spacer"></span>' + followPill +
     (delivered
       ? '<span class="badge b-red">已結算 · 已接貨</span>'
       : '<span class="badge ' + meta.cls + '">' + meta.label + "</span>") +
@@ -1714,7 +1837,7 @@ function blankDraft() {
     deliveryExpiryClose: null, deliveryExpiryCloseDate: null,
     deliveryExpiryCloseCode: null, deliveryExpiryCloseFor: null,
     actualDeliveryShares: null, actualDeliveryOddLot: null, actualDeliveryCode: null,
-    status: "active", notes: "",
+    status: "active", notes: "", followedUp: {},
     basket: [{ code: "", market: "HK", stockName: "", initialPrice: null, initialPriceDate: null,
       initialPricePending: false, closePrice: null, closeChange: null, closeChangePercent: null,
       closeDate: null, koHit: false, koHitDate: null, high52: null, low52: null }]
@@ -1934,6 +2057,8 @@ function readFormDraft() {
     actualDeliveryShares: old ? (old.actualDeliveryShares != null ? old.actualDeliveryShares : null) : null,
     actualDeliveryOddLot: old ? (old.actualDeliveryOddLot != null ? old.actualDeliveryOddLot : null) : null,
     actualDeliveryCode: old ? (old.actualDeliveryCode || null) : null,
+    /* 「已跟進」剔選唔喺表單入面，編輯記錄嗰陣原封保留，唔好洗走 */
+    followedUp: old ? sanitizeFollowedUp(old.followedUp) : {},
     notes: str("f-notes"), basket: basket,
     market: first.market, underlying: first.code, stockName: first.stockName || "",
     initialPrice: first.initialPrice
@@ -2714,6 +2839,8 @@ function previewCsv(text) {
       actualDeliveryOddLot: existing ? (existing.actualDeliveryOddLot != null ? existing.actualDeliveryOddLot : null) : null,
       actualDeliveryCode: existing ? (existing.actualDeliveryCode || null) : null,
       status: String(col(row, "Called?") || "").trim().toUpperCase() === "Y" ? "ko" : (existing ? existing.status : "active"),
+      /* CSV 冇「已跟進」欄，更新現有記錄嗰陣保留原本剔選 */
+      followedUp: existing ? sanitizeFollowedUp(existing.followedUp) : {},
       notes: existing ? existing.notes : "", basket: basket,
       market: basket.length ? basket[0].market : "HK",
       underlying: basket.length ? basket[0].code : "",
@@ -2843,7 +2970,8 @@ function normalizeImported(raw) {
     actualDeliveryCode: raw.actualDeliveryCode || null,
     koType: raw.koType || null, koLevel: raw.koLevel != null ? raw.koLevel : null,
     kiType: raw.kiType || "None", kiLevel: raw.kiLevel != null ? raw.kiLevel : null,
-    status: raw.status || "active", notes: raw.notes || "", basket: basket
+    status: raw.status || "active", notes: raw.notes || "",
+    followedUp: sanitizeFollowedUp(raw.followedUp), basket: basket
   };
   sanitizeTradePrices(imported);
   return imported;
@@ -3946,6 +4074,31 @@ function maybeAutoPrice() {
   updateAllPrices({});
 }
 
+/* 剔／取消「已跟進」：清單格仔逐個類別剔，卡頭格仔一次過剔晒
+   該卡目前所有提醒類別。先俾即時視覺回饋（淡出／著色＋提示），
+   短暫停頓先重新渲染，咁用戶睇到嗰項移走／回復。 */
+function toggleFollowed(box, isCard) {
+  var t = trades.find(function (x) { return x.id === box.getAttribute("data-id"); });
+  if (!t) { render(); return; }
+  if (!t.followedUp || typeof t.followedUp !== "object" || Array.isArray(t.followedUp)) t.followedUp = {};
+  var types = isCard
+    ? buildAlerts([t], todayISO()).map(function (a) { return a.type; })
+    : [box.getAttribute("data-type")];
+  if (box.checked) {
+    types.forEach(function (k) { t.followedUp[k] = todayISO(); });
+  } else {
+    types.forEach(function (k) { delete t.followedUp[k]; });
+  }
+  persistQuiet();
+  var wrap = box.closest(isCard ? ".card-follow" : ".alert-row");
+  if (wrap) wrap.classList.add(box.checked ? "just-done" : "just-undone");
+  toast(box.checked
+    ? "已標記已跟進，提醒已由清單同計數消失（喺「已跟進」區或者張卡上面取消剔選可回復）。"
+    : "已取消已跟進，提醒已回復。");
+  var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  setTimeout(render, reduced ? 0 : 550);
+}
+
 /* ================= events ================= */
 document.addEventListener("click", function (e) {
   var el = e.target.closest("[data-action]");
@@ -3957,6 +4110,7 @@ document.addEventListener("click", function (e) {
     ui.alertFilter = ui.alertFilter === type ? null : type;
     render();
   } else if (a === "clear-alert-filter") { ui.alertFilter = null; render(); }
+  else if (a === "toggle-done") { ui.showDone = !ui.showDone; render(); }
   else if (a === "chip") { ui.lifecycle = el.getAttribute("data-stage"); render(); }
   else if (a === "goto-trade") {
     closeModal();
@@ -4074,6 +4228,14 @@ document.addEventListener("focusout", function (e) {
   if (e.target.id === "f-coupon") { adjustCouponField(); refreshFormPreviews(); }
 });
 document.addEventListener("change", function (e) {
+  if (e.target.classList && e.target.classList.contains("follow-box")) {
+    toggleFollowed(e.target, false);
+    return;
+  }
+  if (e.target.classList && e.target.classList.contains("follow-card-box")) {
+    toggleFollowed(e.target, true);
+    return;
+  }
   if (e.target.id === "termsheetFile") {
     var tsFile = e.target.files && e.target.files[0];
     e.target.value = "";
