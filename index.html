@@ -218,7 +218,7 @@
       }
       .delivered-line b { font-size: 15px; }
       .delivered-line .sub { color: var(--dim); font-size: 12.5px; }
-      .delivered-line .btn { margin-left: 8px; vertical-align: 1px; }
+      .delivered-line .btn { margin: 2px 0 2px 8px; vertical-align: 1px; }
 
       /* ---------- forms / overlays ---------- */
       .overlay {
@@ -726,7 +726,13 @@ function deliveredLabel(d) {
    本金同股票同一貨幣匯率 = 1，唔使拉匯率。
    驗證（用戶實際數字）：AUD 140,000 = 14 張，9988 Strike 104.98 HKD，
    到期匯率約 5.2623765 → 每張 ⌊10,000×5.2623765÷104.98⌋ = 501 股，
-   總共 7,014 股，odd lot 現金 AUD 76.58。 */
+   總共 7,014 股，odd lot 現金 AUD 76.58。
+   注意：自動拉嘅 ECB 參考匯率同發行商 fixing 可以差好遠（呢張到期日
+   2026-12-03 ECB AUD/HKD 5.1829，估算得 6,902 股；查過 Yahoo、HKMA、
+   Tencent、Sina 等來源，到期／結算前後都係 5.15–5.21，5.262 水平要去到
+   2026-11-19 先出現，唔係任何到期日慣例），所以自動計出嚟嘅只係估算。
+   用戶入咗 confirmation 嘅實際接貨股數／odd lot 現金之後，一律以實際
+   數字為準，自動匯率更新唔可以覆蓋（見 actualDeliveryOf）。 */
 function denominationOf(ccy) { return ccy === "JPY" ? 1000000 : 10000; }
 function stockCcyOf(entry) { return entry.market === "US" ? "USD" : "HKD"; }
 function deliveryFxForDate(t) { return t.maturityDate || t.settlementDate || null; }
@@ -755,6 +761,30 @@ function deliverySharesOf(t, delivered) {
   base.oddLot = t.notional - (base.totalShares * strike) / fx.rate;
   if (Math.abs(base.oddLot) < 0.005) base.oddLot = 0;
   return base;
+}
+/* 實際接貨（用戶照 confirmation 入嘅股數同 odd lot 現金，存喺記錄）：
+   有實際數字就以實際為準，自動匯率估算唔再顯示、亦唔會覆蓋佢；
+   未入先用 deliverySharesOf 嘅自動估算做參考。
+   actualDeliveryCode 記低入嗰陣接邊隻；如果之後判定嘅接貨股票唔同咗，
+   舊實際數字唔適用，唔會攞嚟顯示（用戶可重新輸入）。 */
+function actualDeliveryOf(t, delivered) {
+  if (t.actualDeliveryShares == null || !(t.actualDeliveryShares > 0)) return null;
+  if (t.actualDeliveryCode && delivered && t.actualDeliveryCode !== delivered.entry.code) return null;
+  return {
+    shares: t.actualDeliveryShares,
+    oddLot: t.actualDeliveryOddLot != null ? t.actualDeliveryOddLot : null,
+    code: t.actualDeliveryCode || (delivered ? delivered.entry.code : null)
+  };
+}
+/* 由實際股數＋odd lot 反推發行商 fixing 匯率（只作顯示，唔用嚟計股數）：
+   本金 − odd lot = 股數 × Strike ÷ 匯率 → 匯率 = 股數 × Strike ÷（本金 − odd lot） */
+function impliedDeliveryFx(t, delivered, actual) {
+  if (!actual || actual.oddLot == null || t.notional == null) return null;
+  if (t.currency === stockCcyOf(delivered.entry)) return null;
+  var strike = strikePriceOf(t, delivered.entry);
+  var denomAmt = t.notional - actual.oddLot;
+  if (strike == null || strike <= 0 || denomAmt <= 0) return null;
+  return (actual.shares * strike) / denomAmt;
 }
 function lifecycleOf(t, today) {
   var ko = koEvaluation(t, today);
@@ -1087,22 +1117,40 @@ function tradeCard(t, today) {
   var deliveredLine = "";
   if (delivered) {
     var ds = deliverySharesOf(t, delivered);
-    var fxBtn = ds.fx && ds.fx.source === "same" ? ""
+    var actual = actualDeliveryOf(t, delivered);
+    var actualBtn = '<button class="btn sm" data-action="edit-actual-delivery" data-id="' + t.id + '">' +
+      (actual ? "改實際接貨" : "輸入實際接貨") + "</button>";
+    /* 有實際數字就唔再俾改匯率掣：顯示以實際為準，匯率估算唔再出場 */
+    var fxBtn = actual || (ds.fx && ds.fx.source === "same") ? ""
       : '<button class="btn sm" data-action="edit-delivery-fx" data-id="' + t.id + '">' +
         (ds.pending === "fx" ? "輸入匯率" : "改匯率") + "</button>";
     var main = "已接貨：<b>" + esc(deliveredLabel(delivered)) + "</b>";
     var sub = "";
-    if (ds.pending === "terms") {
-      sub = '<span class="sub">（未有齊本金／接貨價，計唔到股數）</span>';
+    if (actual) {
+      main += " · <b class='num'>" + fmtShares(actual.shares) + " 股</b>" +
+        (actual.oddLot != null
+          ? " · Odd lot 現金 <b class='num'>" + fmtMoney2Ccy(t.currency, actual.oddLot) + "</b>"
+          : "") +
+        "（實際，confirmation）";
+      var implied = impliedDeliveryFx(t, delivered, actual);
+      sub = '<br><span class="sub">以 confirmation 實際數字為準，自動匯率更新唔會覆蓋' +
+        (implied != null
+          ? " · 發行商 fixing 匯率（由實際數字反推）" + esc(t.currency) + "/" +
+            esc(stockCcyOf(delivered.entry)) + " 約 " + fmtFxRate(implied)
+          : "") +
+        (delivered.perf != null ? " · Worst Performer 收市/期初 " + fmtRate(delivered.perf) : "") +
+        "</span>";
+    } else if (ds.pending === "terms") {
+      sub = '<span class="sub">（未有齊本金／接貨價，計唔到估算股數；有 confirmation 可撳「輸入實際接貨」）</span>';
     } else if (ds.pending === "fx") {
       var fxKey = deliveryFxKey(t, delivered);
-      sub = '<span class="sub">（股數待到期匯率 ' + esc(ds.pair) +
+      sub = '<span class="sub">（估算股數待到期匯率 ' + esc(ds.pair) +
         (deliveryFxFetching[fxKey] ? "，拉取緊…"
-          : deliveryFxAttempted[fxKey] ? "，自動拉唔到，可人手輸入 confirmation 匯率"
-          : "，到期日未到／未拉取，可人手輸入") + "）</span>";
+          : deliveryFxAttempted[fxKey] ? "，自動拉唔到，可人手輸入匯率，或者直接入實際接貨數字"
+          : "，到期日未到／未拉取，可人手輸入匯率，或者直接入實際接貨數字") + "）</span>";
     } else {
-      main += " · <b class='num'>" + fmtShares(ds.totalShares) + " 股</b>" +
-        " · Odd lot 現金 <b class='num'>" + fmtMoney2Ccy(t.currency, ds.oddLot) + "</b>";
+      main += " · 估算 <b class='num'>" + fmtShares(ds.totalShares) + " 股</b>" +
+        " · Odd lot 現金估算 <b class='num'>" + fmtMoney2Ccy(t.currency, ds.oddLot) + "</b>";
       sub = '<br><span class="sub">' + fmtShares(ds.units) + " 張（每張 " +
         fmtMoneyCcy(t.currency, ds.denomination) + "）× 每張 " + fmtShares(ds.perUnit) +
         " 股 · 接貨價 " + fmtPrice(ds.strike) + " " + esc(ds.stockCcy) + " · " +
@@ -1110,12 +1158,13 @@ function tradeCard(t, today) {
           ? "本金同股票同一貨幣，匯率 1"
           : "到期匯率 " + esc(ds.pair) + " " + fmtFxRate(ds.fx.rate) +
             (ds.fx.date ? "（" + ds.fx.date + "）" : "") +
-            (ds.fx.source === "manual" ? "（人手輸入）" : "（自動）") +
+            (ds.fx.source === "manual" ? "（人手輸入）" : "（自動，ECB 參考匯率）") +
             (t.currency === "CNH" ? "，CNH 以 CNY 參考匯率計" : "")) +
         (delivered.perf != null ? " · Worst Performer 收市/期初 " + fmtRate(delivered.perf) : "") +
-        "</span>";
+        "<br>未入實際接貨數字，以上係估算，同發行商 confirmation 可以有出入；" +
+        "收到 confirmation 撳「輸入實際接貨」入返實際股數同 odd lot 現金，就會以實際為準。</span>";
     }
-    deliveredLine = '<p class="delivered-line">' + main + fxBtn + sub + "</p>";
+    deliveredLine = '<p class="delivered-line">' + main + actualBtn + fxBtn + sub + "</p>";
   }
 
   /* details table: one column per underlying */
@@ -1232,6 +1281,7 @@ function blankDraft() {
     actualReturnRate: null, koType: "Daily", koLevel: null, kiType: "None", kiLevel: null,
     deliveryFxRate: null, deliveryFxDate: null, deliveryFxSource: null,
     deliveryFxPair: null, deliveryFxFor: null,
+    actualDeliveryShares: null, actualDeliveryOddLot: null, actualDeliveryCode: null,
     status: "active", notes: "",
     basket: [{ code: "", market: "HK", stockName: "", initialPrice: null, initialPriceDate: null,
       initialPricePending: false, closePrice: null, closeChange: null, closeChangePercent: null,
@@ -1414,6 +1464,9 @@ function readFormDraft() {
     deliveryFxSource: old ? (old.deliveryFxSource || null) : null,
     deliveryFxPair: old ? (old.deliveryFxPair || null) : null,
     deliveryFxFor: old ? (old.deliveryFxFor || null) : null,
+    actualDeliveryShares: old ? (old.actualDeliveryShares != null ? old.actualDeliveryShares : null) : null,
+    actualDeliveryOddLot: old ? (old.actualDeliveryOddLot != null ? old.actualDeliveryOddLot : null) : null,
+    actualDeliveryCode: old ? (old.actualDeliveryCode || null) : null,
     notes: str("f-notes"), basket: basket,
     market: first.market, underlying: first.code, stockName: first.stockName || "",
     initialPrice: first.initialPrice
@@ -1523,16 +1576,18 @@ function savePrice() {
   persist(); closeModal(); render();
   toast("收市價已更新，狀態同提醒已重新計過。");
 }
-/* 自動拉取已結算接貨記錄嘅到期日匯率（Frankfurter／ECB 參考匯率）：
-   假期／週末嗰日冇匯率嗰陣，來源會俾之前最近營業日嘅匯率同日期。
-   只傳送貨幣同到期日，唔傳送任何客戶資料。拉到就存入該筆記錄；
-   拉唔到就留待人手輸入，唔會估一個匯率出嚟。 */
+/* 自動拉取已結算接貨記錄嘅到期日匯率（Frankfurter／ECB 參考匯率），
+   只係用嚟估算股數：假期／週末嗰日冇匯率嗰陣，來源會俾之前最近
+   營業日嘅匯率同日期。只傳送貨幣同到期日，唔傳送任何客戶資料。
+   拉到就存入該筆記錄；拉唔到就留待人手輸入，唔會估一個匯率出嚟。
+   已入實際接貨數字嘅記錄唔拉、唔覆寫，顯示以實際數字為準。 */
 function ensureDeliveryFx(today) {
   var jobs = [];
   trades.forEach(function (t) {
     if (lifecycleOf(t, today).stage !== "settled") return;
     var delivered = deliveredEntryOf(t, today);
     if (!delivered) return;
+    if (actualDeliveryOf(t, delivered)) return;
     var ds = deliverySharesOf(t, delivered);
     if (ds.pending !== "fx") return;
     var forDate = deliveryFxForDate(t);
@@ -1560,9 +1615,10 @@ function ensureDeliveryFx(today) {
       .then(function (j) {
         var rate = j && j.rates ? Number(j.rates[symbol]) : NaN;
         var date = j && /^\d{4}-\d{2}-\d{2}$/.test(j.date || "") ? j.date : null;
-        /* 期間用戶可能已人手入咗匯率，或者記錄已改／已刪：唔好覆寫 */
+        /* 期間用戶可能已人手入咗匯率／實際接貨數字，或者記錄已改／已刪：唔好覆寫 */
         var still = trades.find(function (x) { return x.id === job.t.id; });
         if (still === job.t && rate > 0 && date && date <= job.forDate &&
+            !actualDeliveryOf(job.t, job.delivered) &&
             !deliveryFxOf(job.t, job.delivered)) {
           job.t.deliveryFxRate = rate;
           job.t.deliveryFxDate = date;
@@ -1606,7 +1662,8 @@ function openDeliveryFx(id) {
     " " + esc(ds.stockCcy) + "</p>" +
     '<p class="small dim">匯率拎到期日（' + esc(forDate || "未填") + "）spot：1 " + esc(t.currency) +
     " = 幾多 " + esc(ds.stockCcy) + "。自動拉取用 ECB 參考匯率，假期用之前最近營業日；" +
-    "如果同發行商 confirmation 嘅數字唔同，喺下面人手改，儲存後會跟住呢筆記錄。" +
+    "呢個只係估算，同發行商 fixing 可以有出入。如果 confirmation 已有實際接貨股數同 " +
+    "odd lot 現金，唔使估匯率，返去張卡撳「輸入實際接貨」入返實際數字就得。" +
     (t.currency === "CNH" ? "CNH 自動拉取以 CNY 參考匯率計。" : "") + "</p>" +
     '<div class="fgrid">' +
     fInput("fx-rate", "到期匯率 " + ds.pair, ds.fx ? ds.fx.rate : "", 'inputmode="decimal"') +
@@ -1642,6 +1699,75 @@ function autoDeliveryFx() {
   if (delivered) delete deliveryFxAttempted[deliveryFxKey(t, delivered)];
   persist(); closeModal(); render();
   toast("拉取緊到期匯率…拉唔到嗰陣張卡會提示人手輸入。");
+}
+/* 輸入實際接貨：照發行商 confirmation 入實際股數同 odd lot 現金，
+   存喺記錄，張卡以實際數字為準（標明「實際，confirmation」），
+   自動匯率估算唔再顯示、亦唔會覆蓋。清除之後先返去自動估算。 */
+var actualTradeId = null;
+function actualDeliveryPreview(t, delivered, shares, oddLot) {
+  if (!(shares > 0)) return "入實際股數之後即刻顯示俾你核對；odd lot 現金可照 confirmation 一併入。";
+  var line = "實際接貨：<b>" + esc(deliveredLabel(delivered)) + " " + fmtShares(shares) + " 股</b>" +
+    (oddLot != null ? " · Odd lot 現金 <b>" + fmtMoney2Ccy(t.currency, oddLot) + "</b>" : "");
+  var implied = impliedDeliveryFx(t, delivered, { shares: shares, oddLot: oddLot });
+  if (implied != null)
+    line += "<br>發行商 fixing 匯率（由實際數字反推）" + esc(t.currency) + "/" +
+      esc(stockCcyOf(delivered.entry)) + " 約 " + fmtFxRate(implied);
+  return line;
+}
+function openActualDelivery(id) {
+  var t = trades.find(function (x) { return x.id === id; });
+  if (!t) return;
+  var delivered = deliveredEntryOf(t, todayISO());
+  if (!delivered) { toast("呢筆未判定為已接貨，唔使入實際接貨數字。", true); return; }
+  actualTradeId = id;
+  var actual = actualDeliveryOf(t, delivered);
+  var ds = deliverySharesOf(t, delivered);
+  var estimateNote = "";
+  if (!actual && !ds.pending)
+    estimateNote = "<p class='small dim'>而家張卡顯示嘅 " + fmtShares(ds.totalShares) +
+      " 股係按到期匯率估算，同發行商 confirmation 可以有出入；入咗實際數字之後會以實際為準。</p>";
+  openModal("<h3>輸入實際接貨 — " + esc(t.issuerCode || t.clientName) + "</h3>" +
+    "<p>已接貨：<b>" + esc(deliveredLabel(delivered)) + "</b> · 本金 " +
+    (t.notional == null ? "待補" : fmtMoneyCcy(t.currency, t.notional)) +
+    " · 接貨價 " + fmtPrice(ds.strike) + " " + esc(ds.stockCcy) + "</p>" +
+    '<p class="small dim">照發行商 confirmation 入實際接咗幾多股、同 odd lot 現金（' +
+    esc(t.currency) + "）。儲存之後張卡會顯示實際數字，自動匯率更新唔會覆蓋佢。</p>" +
+    estimateNote +
+    '<div class="fgrid">' +
+    fInput("actual-shares", "實際接貨股數（股）", actual ? actual.shares : "", 'inputmode="decimal"') +
+    fInput("actual-oddlot", "Odd lot 現金（" + t.currency + "）", actual && actual.oddLot != null ? actual.oddLot : "", 'inputmode="decimal"') +
+    "</div>" +
+    '<div class="preview" id="actualPreview">' +
+    actualDeliveryPreview(t, delivered, actual ? actual.shares : null, actual ? actual.oddLot : null) + "</div>" +
+    '<div class="fileline"><button class="btn primary" data-action="save-actual-delivery">儲存實際接貨</button>' +
+    (actual ? '<button class="btn danger" data-action="clear-actual-delivery">清除實際數字（改返自動估算）</button>' : "") +
+    '<button class="btn" data-action="close-modal">取消</button></div>');
+}
+function saveActualDelivery() {
+  var t = trades.find(function (x) { return x.id === actualTradeId; });
+  if (!t) return;
+  var delivered = deliveredEntryOf(t, todayISO());
+  if (!delivered) { closeModal(); return; }
+  var shares = num("actual-shares");
+  var oddLot = num("actual-oddlot");
+  if (!(shares > 0)) { toast("請入實際接貨股數（大過 0）。", true); return; }
+  if (oddLot != null && oddLot < 0) { toast("Odd lot 現金唔可以係負數，請核對 confirmation 數字。", true); return; }
+  t.actualDeliveryShares = shares;
+  t.actualDeliveryOddLot = oddLot;
+  t.actualDeliveryCode = delivered.entry.code;
+  persist(); closeModal(); render();
+  toast("實際接貨已儲存：" + fmtShares(shares) + " 股" +
+    (oddLot != null ? " · Odd lot 現金 " + fmtMoney2Ccy(t.currency, oddLot) : "") +
+    "，張卡以實際數字為準。");
+}
+function clearActualDelivery() {
+  var t = trades.find(function (x) { return x.id === actualTradeId; });
+  if (!t) return;
+  t.actualDeliveryShares = null;
+  t.actualDeliveryOddLot = null;
+  t.actualDeliveryCode = null;
+  persist(); closeModal(); render();
+  toast("已清除實際接貨數字，張卡改返顯示自動匯率估算。");
 }
 function askDelete(id) {
   var t = trades.find(function (x) { return x.id === id; });
@@ -1939,6 +2065,9 @@ function previewCsv(text) {
       deliveryFxSource: existing ? (existing.deliveryFxSource || null) : null,
       deliveryFxPair: existing ? (existing.deliveryFxPair || null) : null,
       deliveryFxFor: existing ? (existing.deliveryFxFor || null) : null,
+      actualDeliveryShares: existing ? (existing.actualDeliveryShares != null ? existing.actualDeliveryShares : null) : null,
+      actualDeliveryOddLot: existing ? (existing.actualDeliveryOddLot != null ? existing.actualDeliveryOddLot : null) : null,
+      actualDeliveryCode: existing ? (existing.actualDeliveryCode || null) : null,
       status: String(col(row, "Called?") || "").trim().toUpperCase() === "Y" ? "ko" : (existing ? existing.status : "active"),
       notes: existing ? existing.notes : "", basket: basket,
       market: basket.length ? basket[0].market : "HK",
@@ -2045,6 +2174,9 @@ function normalizeImported(raw) {
     deliveryFxSource: raw.deliveryFxSource || null,
     deliveryFxPair: raw.deliveryFxPair || null,
     deliveryFxFor: raw.deliveryFxFor || null,
+    actualDeliveryShares: raw.actualDeliveryShares != null ? raw.actualDeliveryShares : null,
+    actualDeliveryOddLot: raw.actualDeliveryOddLot != null ? raw.actualDeliveryOddLot : null,
+    actualDeliveryCode: raw.actualDeliveryCode || null,
     koType: raw.koType || null, koLevel: raw.koLevel != null ? raw.koLevel : null,
     kiType: raw.kiType || "None", kiLevel: raw.kiLevel != null ? raw.kiLevel : null,
     status: raw.status || "active", notes: raw.notes || "", basket: basket
@@ -2511,6 +2643,9 @@ document.addEventListener("click", function (e) {
   else if (a === "edit-delivery-fx") openDeliveryFx(el.getAttribute("data-id"));
   else if (a === "save-delivery-fx") saveDeliveryFx();
   else if (a === "auto-delivery-fx") autoDeliveryFx();
+  else if (a === "edit-actual-delivery") openActualDelivery(el.getAttribute("data-id"));
+  else if (a === "save-actual-delivery") saveActualDelivery();
+  else if (a === "clear-actual-delivery") clearActualDelivery();
   else if (a === "delete-trade") askDelete(el.getAttribute("data-id"));
   else if (a === "confirm-delete") {
     trades = trades.filter(function (x) { return x.id !== el.getAttribute("data-id"); });
@@ -2553,6 +2688,16 @@ document.addEventListener("input", function (e) {
     if (t && pv) {
       var delivered = deliveredEntryOf(t, todayISO());
       if (delivered) pv.innerHTML = deliveryFxPreview(t, delivered, num("fx-rate"));
+    }
+    return;
+  }
+  if (e.target.id === "actual-shares" || e.target.id === "actual-oddlot") {
+    var at = trades.find(function (x) { return x.id === actualTradeId; });
+    var apv = document.getElementById("actualPreview");
+    if (at && apv) {
+      var aDelivered = deliveredEntryOf(at, todayISO());
+      if (aDelivered)
+        apv.innerHTML = actualDeliveryPreview(at, aDelivered, num("actual-shares"), num("actual-oddlot"));
     }
     return;
   }
