@@ -350,6 +350,8 @@
       <div class="toolbar">
         <input type="search" id="search" placeholder="搜尋客戶、發行商編號、股票代號…" aria-label="搜尋" />
         <button class="btn primary" data-action="new-trade">＋ 新增記錄</button>
+        <button class="btn goldbtn" data-action="upload-termsheet">上載 Termsheet PDF</button>
+        <input type="file" id="termsheetFile" aria-label="Final Termsheet PDF 檔案" accept=".pdf,application/pdf" style="display:none" />
         <button class="btn" data-action="goto-backup">備份 / 匯入</button>
       </div>
       <div class="chips" id="lifeChips"></div>
@@ -693,6 +695,113 @@ function ekiPriceOf(t, u) {
   return init != null ? (init * t.kiLevel) / 100 : null;
 }
 function hasKI(t) { return ekiPriceOf(t, t.basket[0] || {}) != null || (t.kiType !== "None" && t.kiLevel > 0); }
+/* 已儲存嘅歷史收市價（u.history = [[日期, 收市價], ...]，自動更新嗰陣
+   全段拉取並存入記錄）：Memory Daily 首次到 KO、Daily 同日全部到 KO、
+   同累計票息嘅交易日曆都以呢段歷史為準，唔再靠「最新價曾經到過」
+   嗰一刻嘅標記——標記錯咗日期（例如歷史未拉齊嗰陣先標咗較後日子）
+   之後全段重掃會修正返較早嘅首次日期。 */
+function historyBarsOf(u) {
+  if (!u || !Array.isArray(u.history)) return [];
+  return u.history.filter(function (b) {
+    return Array.isArray(b) && /^\d{4}-\d{2}-\d{2}$/.test(b[0] || "") && posPrice(b[1]) != null;
+  }).map(function (b) { return { date: b[0], close: Number(b[1]) }; })
+    .sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+}
+function koScanStartOf(t) {
+  return t.callCommencementDate && t.callCommencementDate > t.tradeDate
+    ? t.callCommencementDate : t.tradeDate;
+}
+/* 每隻標的首次收市 ≥ KO 價嘅日子：歷史掃描同已存標記取較早者。
+   掃描範圍係 Call Commencement（冇就 Trade Date）至 Expiry 之前
+   （Call Date 唔包括 Expiry Date 本身，跟 termsheet）。 */
+function firstKoHitDateOf(t, u) {
+  var call = callPriceOf(t, u);
+  var best = u.koHit && u.koHitDate ? u.koHitDate : null;
+  if (call != null && call > 0) {
+    var start = koScanStartOf(t);
+    var bars = historyBarsOf(u);
+    for (var i = 0; i < bars.length; i++) {
+      if (bars[i].date >= start && (!t.maturityDate || bars[i].date < t.maturityDate) &&
+          bars[i].close >= call - 1e-9) {
+        if (!best || bars[i].date < best) best = bars[i].date;
+        break;
+      }
+    }
+  }
+  return best;
+}
+function hasKoHitOf(t, u) { return !!u.koHit || firstKoHitDateOf(t, u) != null; }
+/* 自動填入嘅 Issue price 來源日期應該係 Trade Date 當日或之前最近
+   交易日（14 日內）。Trade Date 改咗（之前打錯）之後來源日期對唔上，
+   即係期初價係用舊 Trade Date 填嘅，要清走重新拉新 Trade Date
+   收市價補回，KO／接貨價同首次到 KO 日期跟住重新掃描。
+   人手輸入嘅期初價冇來源日期／auto 標記，唔會俾呢度覆蓋。 */
+function initialPriceMismatched(t, u) {
+  if (!(u.initialPriceAuto || u.initialPriceDate) ||
+      posPrice(u.initialPrice) == null || !u.initialPriceDate) return false;
+  if (u.initialPriceDate > t.tradeDate ||
+      u.initialPriceDate < addDaysISO(t.tradeDate, -14)) return true;
+  if (u.initialPriceDate === t.tradeDate) return false;
+  /* 來源日期早過 Trade Date：中間如果仲有交易日（例如來源
+     2026-06-30、Trade Date 改做 2026-07-02，中間 07-01／07-02
+     都開市），即係用舊 Trade Date 填嘅；中間只係週末／假期就係
+     正常嘅「之前最近交易日」，唔算對唔上。 */
+  var bars = historyBarsOf(u);
+  if (bars.length > 0 && u.historyFrom && u.historyFrom <= u.initialPriceDate)
+    return bars.some(function (b) {
+      return b.date > u.initialPriceDate && b.date <= t.tradeDate;
+    });
+  var d = addDaysISO(u.initialPriceDate, 1);
+  while (d <= t.tradeDate) {
+    if (isEstimatedTradingDay(t, d)) return true;
+    d = addDaysISO(d, 1);
+  }
+  return false;
+}
+function clearAutoInitialPrice(u) {
+  u.initialPrice = null;
+  u.initialPriceDate = null;
+  u.initialPricePending = true;
+  u.initialPriceAuto = true;
+  u.koHit = false;
+  u.koHitDate = null;
+}
+/* 用已儲存歷史日線即刻補回期初價（Trade Date 當日收市，假期用之前
+   最近交易日，14 日內），唔使等網絡；補到就順手全段重掃首次到 KO。 */
+function refillInitialFromHistory(t, u) {
+  if (posPrice(u.initialPrice) != null) return false;
+  var bar = null;
+  historyBarsOf(u).forEach(function (b) { if (b.date <= t.tradeDate) bar = b; });
+  if (!bar || bar.date < addDaysISO(t.tradeDate, -14)) return false;
+  u.initialPrice = bar.close;
+  u.initialPriceDate = bar.date;
+  u.initialPricePending = false;
+  u.initialPriceAuto = true;
+  var hitDate = firstKoHitDateOf(t, u);
+  if (hitDate) { u.koHit = true; u.koHitDate = hitDate; }
+  return true;
+}
+/* Daily KO：歷史入面首次全部標的同日收市 ≥ KO 價嘅日子 */
+function dailyKoTriggerDateOf(t) {
+  var start = koScanStartOf(t);
+  var maps = t.basket.map(function (u) {
+    var m = {};
+    historyBarsOf(u).forEach(function (b) { m[b.date] = b.close; });
+    return m;
+  });
+  if (maps.some(function (m) { return Object.keys(m).length === 0; })) return null;
+  var dates = Object.keys(maps[0]).sort();
+  for (var i = 0; i < dates.length; i++) {
+    var d = dates[i];
+    if (d < start || (t.maturityDate && d >= t.maturityDate)) continue;
+    var all = t.basket.every(function (u, j) {
+      var call = callPriceOf(t, u);
+      return call != null && call > 0 && maps[j][d] != null && maps[j][d] >= call - 1e-9;
+    });
+    if (all) return d;
+  }
+  return null;
+}
 
 function koEvaluation(t, today) {
   var barrier = posPrice(callBarrierOf(t));
@@ -713,16 +822,26 @@ function koEvaluation(t, today) {
   if (!t.callCommencementDate) return done({ reason: "未設定 Call Commencement，未能判定 KO 觸發" });
   if (today < t.callCommencementDate)
     return done({ reason: "Call Commencement（" + t.callCommencementDate + "）之後先可觸發 KO" });
-  var perfs = t.basket.map(perfOf);
-  if (perfs.some(function (p) { return p == null; })) return done({ reason: "未有齊所有標的收市價，未能判定 KO 觸發" });
   var latestCloseDate = t.basket.reduce(function (m, u) { return u.closeDate && (m === null || u.closeDate > m) ? u.closeDate : m; }, null);
   if (t.koType === "Memory Daily") {
-    var pending = t.basket.filter(function (u) { return !u.koHit; });
+    /* 以全段歷史首次到 KO 日為準（firstKoHitDateOf），全部 memorised
+       嗰日（最遲嗰隻嘅首次日）就係觸發／Call 日；唔需要最新價齊全。 */
+    var hitDates = t.basket.map(function (u) { return firstKoHitDateOf(t, u); });
+    var pending = t.basket.filter(function (u, i) { return !hitDates[i] && !u.koHit; });
     if (pending.length > 0)
       return done({ reason: "Memory Daily：仲有 " + pending.map(function (u) { return u.code; }).join("、") + " 未曾到過 KO 障礙 " + fmtRate(barrier) });
-    var td = t.basket.reduce(function (m, u) { return u.koHitDate && (m === null || u.koHitDate > m) ? u.koHitDate : m; }, null);
+    var td = hitDates.reduce(function (m, d) { return d && (m === null || d > m) ? d : m; }, null);
+    if (td && t.maturityDate && td >= t.maturityDate)
+      return done({ reason: "Memory Daily：全部到 KO 嘅日子（" + td + "）唔早過 Expiry Date，唔算提早贖回" });
     return done({ triggered: true, triggerDate: td, reason: "已觸發提早贖回（Memory Daily）：每隻標的都曾經到過 KO 障礙 " + fmtRate(barrier) });
   }
+  if (t.koType === "Daily") {
+    var dailyTd = dailyKoTriggerDateOf(t);
+    if (dailyTd)
+      return done({ triggered: true, triggerDate: dailyTd, reason: "已觸發提早贖回（Daily）：全部標的同日收市價 ≥ KO 障礙 " + fmtRate(barrier) });
+  }
+  var perfs = t.basket.map(perfOf);
+  if (perfs.some(function (p) { return p == null; })) return done({ reason: "未有齊所有標的收市價，未能判定 KO 觸發" });
   if (t.koType === "Period End") {
     if (!t.maturityDate || today < t.maturityDate)
       return done({ reason: "Period End：只喺期末觀察日（" + (t.maturityDate || "未設定到期日") + "）檢查 KO" });
@@ -964,46 +1083,182 @@ function monthlyInterestOf(t) {
   if (t.product === "PBE" || t.couponRate == null || t.notional == null) return null;
   return (t.notional * (t.couponRate / 100)) / 12;
 }
-/* FCN 跟 termsheet 固定每期票息：每期（每月）利息固定，總回報
-   = 每月利息 × 期數（Tenor 月數），唔用 Actual/365。
-   例：AUD 140,000、10.08%、6 個月 → 每月 AUD 1,176 × 6 = AUD 7,056。
-   PBE 不變：總回報維持 Flat Coupon × 本金。 */
-function totalReturnOf(t) {
+/* FCN 跟 BNP termsheet 表2 觀察期時間表：共 Tenor 月數期，每期固定
+   派息（每月利息）。期界由 Expiry Date 倒數逐個月計（最後一期結束日
+   = Expiry Date），中間期結束日遇週末順延至下一個星期一；第一期
+   開始日唔調整（termsheet #）。咁先對得返 termsheet：
+   EL87988GKU（11 期、Expiry 2027-06-09）期界 2026-07-09、08-10
+   （08-09 週日順延）、09-09、10-09、11-09、12-09、2027-01-11
+   （01-09 週六順延）…06-09，同表2 一模一樣；EL83921GKU（6 期、
+   Expiry 2026-12-03）期界 06-03、07-03、08-03、09-03、10-05
+   （10-03 週六順延）、11-03、12-03，亦同表2 一致。
+   注意觀察期開始日可以同記錄嘅 Issue Date 唔同（例如 EL87988GKU
+   記錄 Issue 2026-07-02、觀察期由 07-09 起），所以唔可以用
+   Issue Date 逐月推期界，否則期結束日全部錯位。 */
+function rollForwardWeekendISO(iso) {
+  var d = iso;
+  while ([0, 6].indexOf(new Date(d + "T00:00:00").getDay()) >= 0) d = addDaysISO(d, 1);
+  return d;
+}
+function observationBoundariesOf(t) {
+  var months = tenorMonthsOf(t);
+  if (!t.maturityDate || months == null || months < 1) return null;
+  var bounds = [];
+  for (var i = 0; i <= months; i++) {
+    var d = addMonthsClampedISO(t.maturityDate, i - months);
+    if (i > 0 && i < months) d = rollForwardWeekendISO(d);
+    bounds.push(d);
+  }
+  return bounds;
+}
+/* 交易日曆：收息只計算股市有開嘅日子（Scheduled Trading Days）。
+   已過去嘅日子以已儲存歷史日線日期為準（每隻標的嗰日都有收市價
+   先算交易日，假期／停市自動排除）；未有歷史覆蓋或者未來日子
+   （當前期總日數 N 要計埋未到嘅日子）就用平日減市場假期估算：
+   美股用 NYSE 假期規則（包括 Good Friday、Thanksgiving 等，
+   Columbus Day／Veterans Day 照常開市唔扣），港股用 2025–2028
+   公眾假期表。Call 日嗰期一旦完結，n/N 就會由歷史日線計到實數。 */
+var HK_HOLIDAYS = {};
+["2025-01-01","2025-01-29","2025-01-30","2025-01-31","2025-04-04","2025-04-18","2025-04-21","2025-05-01","2025-05-05","2025-07-01","2025-10-01","2025-10-07","2025-10-29","2025-12-25","2025-12-26",
+ "2026-01-01","2026-02-17","2026-02-18","2026-02-19","2026-04-03","2026-04-06","2026-04-07","2026-05-01","2026-05-25","2026-06-19","2026-07-01","2026-10-01","2026-10-19","2026-12-25",
+ "2027-01-01","2027-02-08","2027-02-09","2027-03-26","2027-03-29","2027-04-05","2027-05-13","2027-06-09","2027-07-01","2027-09-16","2027-10-01","2027-10-08","2027-12-27",
+ "2028-01-26","2028-01-27","2028-01-28","2028-04-04","2028-04-14","2028-04-17","2028-05-01","2028-05-02","2028-05-29","2028-10-02","2028-10-04","2028-10-26","2028-12-25","2028-12-26"
+].forEach(function (d) { HK_HOLIDAYS[d] = true; });
+function easterSundayISO(year) {
+  var a = year % 19, b = Math.floor(year / 100), c = year % 100;
+  var d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
+  var g = Math.floor((b - f + 1) / 3);
+  var h = (19 * a + b - d - g + 15) % 30;
+  var i = Math.floor(c / 4), k = c % 4;
+  var l = (32 + 2 * e + 2 * i - h - k) % 7;
+  var m = Math.floor((a + 11 * h + 22 * l) / 451);
+  var month = Math.floor((h + l - 7 * m + 114) / 31);
+  var day = ((h + l - 7 * m + 114) % 31) + 1;
+  return year + "-" + pad2(month) + "-" + pad2(day);
+}
+function nthWeekdayISO(year, month, weekday, n) {
+  var d = new Date(year, month - 1, 1);
+  var offset = (weekday - d.getDay() + 7) % 7;
+  var day = 1 + offset + (n - 1) * 7;
+  return year + "-" + pad2(month) + "-" + pad2(day);
+}
+function lastWeekdayISO(year, month, weekday) {
+  var last = lastDayOfMonth(year, month);
+  var d = new Date(year, month - 1, last);
+  var day = last - ((d.getDay() - weekday + 7) % 7);
+  return year + "-" + pad2(month) + "-" + pad2(day);
+}
+function observedHolidayISO(iso) {
+  var dow = new Date(iso + "T00:00:00").getDay();
+  if (dow === 6) return addDaysISO(iso, -1);
+  if (dow === 0) return addDaysISO(iso, 1);
+  return iso;
+}
+var usHolidayCache = {};
+function isUsMarketHoliday(iso) {
+  var year = Number(iso.slice(0, 4));
+  if (!usHolidayCache[year]) {
+    var set = {};
+    [observedHolidayISO(year + "-01-01"), nthWeekdayISO(year, 1, 1, 3),
+     nthWeekdayISO(year, 2, 1, 3), addDaysISO(easterSundayISO(year), -2),
+     lastWeekdayISO(year, 5, 1), observedHolidayISO(year + "-06-19"),
+     observedHolidayISO(year + "-07-04"), nthWeekdayISO(year, 9, 1, 1),
+     nthWeekdayISO(year, 11, 4, 4), observedHolidayISO(year + "-12-25")
+    ].forEach(function (d) { set[d] = true; });
+    /* 1 月 1 日係星期六嗰陣，NYSE 前一年 12 月 31 日休市 */
+    if (new Date(year + "-01-01T00:00:00").getDay() === 6)
+      set[(year - 1) + "-12-31"] = true;
+    usHolidayCache[year] = set;
+  }
+  return !!usHolidayCache[year][iso] ||
+    !!(usHolidayCache[year + 1] && usHolidayCache[year + 1][iso]);
+}
+function isEstimatedTradingDay(t, iso) {
+  var dow = new Date(iso + "T00:00:00").getDay();
+  if (dow === 0 || dow === 6) return false;
+  for (var i = 0; i < t.basket.length; i++) {
+    if (t.basket[i].market === "US" && isUsMarketHoliday(iso)) return false;
+    if (t.basket[i].market !== "US" && HK_HOLIDAYS[iso]) return false;
+  }
+  return true;
+}
+/* (startExcl, endIncl] 之間嘅交易日數：歷史覆蓋到嘅部分用日線日期
+   交集計實數，其餘用假期曆估算。 */
+function tradingDaysIn(t, startExcl, endIncl) {
+  if (!startExcl || !endIncl || endIncl <= startExcl) return 0;
+  var exactTo = null, barSets = null;
+  if (t.basket.length > 0 && t.basket.every(function (u) {
+        return u.historyFrom && u.historyFrom <= startExcl && u.historyTo &&
+          Array.isArray(u.history) && u.history.length > 0;
+      })) {
+    exactTo = t.basket.reduce(function (m, u) {
+      return m === null || u.historyTo < m ? u.historyTo : m;
+    }, null);
+    barSets = t.basket.map(function (u) {
+      var s = {};
+      historyBarsOf(u).forEach(function (b) { s[b.date] = true; });
+      return s;
+    });
+  }
+  var count = 0, d = addDaysISO(startExcl, 1);
+  while (d <= endIncl) {
+    if (exactTo && d <= exactTo) {
+      if (barSets.every(function (s) { return !!s[d]; })) count++;
+    } else if (isEstimatedTradingDay(t, d)) count++;
+    d = addDaysISO(d, 1);
+  }
+  return count;
+}
+/* FCN 全期總回報（未提早贖回）= 每月利息 × 期數，唔用 Actual/365。
+   例：AUD 140,000、10.08%、6 期 → 每月 AUD 1,176 × 6 = AUD 7,056。 */
+function fullTermReturnOf(t) {
   if (t.notional == null || t.couponRate == null) return null;
   if (t.product === "PBE") return t.notional * (t.couponRate / 100);
   var mi = monthlyInterestOf(t), months = tenorMonthsOf(t);
   if (mi == null || months == null) return null;
   return mi * months;
 }
-/* 累計票息：FCN 跟固定每期概念 = 已完成期數 × 每月利息
-   + 當前期按日數比例（該月期內已過日數 ÷ 該月期總日數 × 每月利息），
-   上限係總回報；到期（或 KO 觸發日）之後累計停喺嗰日。
-   期界由 Issue Date（冇就 Trade Date）逐個月計。
-   PBE 不變，維持 Actual/365。 */
+/* 累計票息跟 termsheet：已完成觀察期每期全額；當前期（包括提早
+   贖回嗰期）按 Scheduled Trading Days 比例 n/N 計——n 係期內由
+   觀察期開始日（不包括）至 Call 日／今日（包括）嘅交易日數，
+   N 係該期總交易日數；Call 日正好係期結束日時 n/N = 1，嗰期全額。
+   累計去到 Call 日（提早贖回）或者 Expiry Date 就停，唔再累計
+   到今日。PBE 不變，維持 Actual/365。 */
 function accruedCouponOf(t, today) {
   if (t.couponRate == null || t.notional == null) return null;
   var start = t.issueDate || t.tradeDate, end = today;
   if (t.maturityDate && t.maturityDate < end) end = t.maturityDate;
   var koAcc = koEvaluation(t, today);
-  if (koAcc.triggered && koAcc.triggerDate && koAcc.triggerDate < end) end = koAcc.triggerDate;
+  var callDate = koAcc.triggered && koAcc.triggerDate ? koAcc.triggerDate : null;
+  if (callDate && callDate < end) end = callDate;
   var days = Math.max(0, daysBetweenISO(start, end));
   if (t.product === "PBE")
     return { amount: (t.notional * (t.couponRate / 100) * days) / 365, days: days, end: end };
-  var mi = monthlyInterestOf(t), total = totalReturnOf(t), months = tenorMonthsOf(t);
-  if (mi == null || total == null || months == null) return null;
-  if (end <= start)
-    return { amount: 0, days: days, end: end, completedPeriods: 0,
-      periodElapsed: 0, periodDays: daysBetweenISO(start, addMonthsClampedISO(start, 1)), periods: months };
+  var mi = monthlyInterestOf(t), total = fullTermReturnOf(t), months = tenorMonthsOf(t);
+  var bounds = observationBoundariesOf(t);
+  if (mi == null || total == null || months == null || !bounds) return null;
   var completed = 0;
-  while (completed < months && addMonthsClampedISO(start, completed + 1) <= end) completed++;
-  var periodStart = addMonthsClampedISO(start, completed);
-  var periodEnd = addMonthsClampedISO(start, completed + 1);
-  var periodDays = Math.max(1, daysBetweenISO(periodStart, periodEnd));
-  var periodElapsed = Math.min(periodDays, Math.max(0, daysBetweenISO(periodStart, end)));
-  var amount = completed * mi + (periodElapsed / periodDays) * mi;
+  while (completed < months && bounds[completed + 1] <= end) completed++;
+  if (completed >= months)
+    return { amount: total, days: days, end: end, completedPeriods: months,
+      periodElapsed: 0, periodDays: 0, periods: months, callDate: callDate };
+  var periodStart = bounds[completed], periodEnd = bounds[completed + 1];
+  var n = end <= periodStart ? 0 : tradingDaysIn(t, periodStart, end < periodEnd ? end : periodEnd);
+  var N = tradingDaysIn(t, periodStart, periodEnd);
+  var amount = completed * mi + (N > 0 ? (n / N) * mi : 0);
   if (amount > total) amount = total;
   return { amount: amount, days: days, end: end, completedPeriods: completed,
-    periodElapsed: periodElapsed, periodDays: periodDays, periods: months };
+    periodElapsed: n, periodDays: N, periods: months, callDate: callDate };
+}
+/* 總回報顯示：已提早贖回（有觸發日）就出實際收到嘅票息總額
+   （累計至 Call 日），唔再出全期月數金額；未贖回維持全期金額。
+   PBE 不變：Flat Coupon × 本金。 */
+function totalReturnOf(t, today) {
+  var full = fullTermReturnOf(t);
+  if (full == null || t.product === "PBE") return full;
+  var acc = accruedCouponOf(t, today || todayISO());
+  if (acc && acc.callDate) return acc.amount;
+  return full;
 }
 function feeAmountOf(t) {
   if (t.feeRate == null || t.notional == null) return null;
@@ -1363,11 +1618,12 @@ function tradeCard(t, today) {
       : callPriceOf(t, u);
     if (!(p > 0)) return init == null ? "<td>待更新</td>" : "<td>—</td>";
     var pct = close != null ? (close / p) * 100 : null;
-    var hitKo = !!u.koHit && t.product !== "PBE";
+    var hitDate = t.product !== "PBE" ? firstKoHitDateOf(t, u) : null;
+    var hitKo = (!!u.koHit || !!hitDate) && t.product !== "PBE";
     var cls = hitKo ? ' class="num up"' : ' class="num"';
     return "<td" + cls + "><b>" + fmtPrice(p) + "</b>" +
       (pct != null && isFinite(pct) ? "<span class='sub'>收市 " + pct.toFixed(2) + "%</span>" : "") +
-      (hitKo ? "<span class='sub up'>曾到 KO" + (u.koHitDate ? " " + u.koHitDate : "") + "</span>" : "") + "</td>";
+      (hitKo ? "<span class='sub up'>曾到 KO" + (hitDate ? " " + hitDate : "") + "</span>" : "") + "</td>";
   }));
   var strikeRow = row("接貨價 Strike（" + fmtRate(posPrice(t.strikeRatio)) + "）", t.basket.map(function (u) {
     var init = posPrice(u.initialPrice), close = posPrice(u.closePrice);
@@ -1400,7 +1656,7 @@ function tradeCard(t, today) {
       " / " + (ki ? esc(t.kiType) + " " + fmtRate(t.kiLevel) : "無 KI") + "</div>" +
     "</div>";
 
-  var mi = monthlyInterestOf(t), tr = totalReturnOf(t), fee = feeAmountOf(t);
+  var mi = monthlyInterestOf(t), tr = totalReturnOf(t, today), fee = feeAmountOf(t);
   var acc = accruedCouponOf(t, today);
   var figs = '<div class="kv">' +
     "<div><span>Tenor（自動計）</span>" + (tenor ? fmtTenor(tenor) + (tenor.startIsFallback ? "（由 Trade Date 起計）" : "") : "—") + "</div>" +
@@ -1408,14 +1664,15 @@ function tradeCard(t, today) {
       (t.couponRate != null ? "（每月 " + (t.couponRate / 12).toFixed(2) + "%）" : "") + "</div>" +
     "<div><span>本金 Principal</span>" + (t.notional == null ? "待補金額" : fmtMoneyCcy(t.currency, t.notional)) + "</div>" +
     "<div><span>每月利息 Monthly Interest</span>" + (mi == null ? "N/A" : fmtMoneyCcy(t.currency, mi)) + "</div>" +
-    "<div><span>總回報 Total Return</span>" + (tr == null ? "—" : fmtMoneyCcy(t.currency, tr)) + "</div>" +
+    "<div><span>總回報 Total Return" + (acc && acc.callDate ? "（實際收到，至 Call 日 " + acc.callDate + "）" : "") + "</span>" +
+      (tr == null ? "—" : fmtMoneyCcy(t.currency, tr)) + "</div>" +
     "<div><span>Fee</span>" + (t.feeRate == null ? "—" : fmtRate(t.feeRate) + (fee != null ? "（" + fmtMoneyCcy(t.currency, fee) + "）" : "")) + "</div>" +
     (acc ? (t.product === "PBE"
       ? "<div><span>累計票息（Actual/365，至 " + acc.end + "）</span>" + fmtMoneyCcy(t.currency, acc.amount) + "（" + acc.days + " 日）</div>"
-      : "<div><span>累計票息（固定每期，至 " + acc.end + "）</span>" + fmtMoneyCcy(t.currency, acc.amount) +
+      : "<div><span>累計票息（固定每期·交易日比例，至 " + acc.end + "）</span>" + fmtMoneyCcy(t.currency, acc.amount) +
         "（已完成 " + acc.completedPeriods + " 期" +
         (acc.completedPeriods < acc.periods && acc.periodElapsed > 0
-          ? " + 當前期 " + acc.periodElapsed + "/" + acc.periodDays + " 日" : "") + "）</div>") : "") +
+          ? " + 當前期 " + acc.periodElapsed + "/" + acc.periodDays + " 交易日" : "") + "）</div>") : "") +
     (worst ? "<div><span>Worst Performer</span>" + esc(worst.entry.code) + " " + fmtRate(worst.perf) + " of initial</div>" : "") +
     "</div>";
 
@@ -1510,6 +1767,7 @@ function openForm(draft) {
   document.getElementById("formTitle").textContent = draft.id ? "編輯記錄" : "新增記錄";
   var isPbe = draft.product === "PBE";
   var html =
+    (formNotice ? '<div class="preview" style="margin-bottom:12px">' + formNotice + "</div>" : "") +
     '<fieldset><legend>基本資料</legend><div class="fgrid">' +
     fInput("f-client", "客戶 Customer", draft.clientName) +
     fInput("f-rm", "RM", draft.rmName) +
@@ -1565,6 +1823,7 @@ function openForm(draft) {
 }
 var formReturnScrollY = 0;
 function closeForm() {
+  formNotice = null;
   document.getElementById("formOverlay").classList.remove("on");
   document.body.classList.remove("form-open");
   editingId = null;
@@ -1621,6 +1880,25 @@ function readFormDraft() {
         if (b.closeChange == null) b.closeChange = match.closeChange;
         if (b.initialPrice != null && match.initialPrice === b.initialPrice && b.initialPriceDate == null)
           b.initialPriceDate = match.initialPriceDate;
+        /* 期初價冇改過就保留自動填入標記同來源日期；人手改過價就
+           當人手輸入，來源日期清走，之後改 Trade Date 都唔會覆蓋佢 */
+        if (b.initialPrice == null && (match.initialPriceAuto || match.initialPriceDate)) {
+          /* 改 Trade Date 清走咗自動期初價：保留 auto 標記等重新補回 */
+          b.initialPriceAuto = true;
+          b.initialPriceDate = null;
+        } else if (b.initialPrice != null && b.initialPrice === match.initialPrice &&
+            (match.initialPriceAuto || match.initialPriceDate)) {
+          b.initialPriceAuto = true;
+          b.initialPriceDate = match.initialPriceDate || null;
+        } else {
+          b.initialPriceAuto = false;
+          if (b.initialPrice !== match.initialPrice) b.initialPriceDate = null;
+        }
+        /* 歷史收市價同交易日曆保留，唔好編輯一次就洗走全段掃描結果 */
+        b.history = Array.isArray(match.history) ? match.history : [];
+        b.historyFrom = match.historyFrom || null;
+        b.historyTo = match.historyTo || null;
+        b.tencentSymbol = match.tencentSymbol || null;
       }
     });
   }
@@ -1699,6 +1977,25 @@ function saveTrade() {
   if (d.basket.some(function (u) { return !u.code; })) { toast("每隻股票都要填代號，唔要嘅請移除。", true); return; }
   if (d.notional != null && d.notional <= 0) { toast("金額要大過 0，或者留空做待補金額。", true); return; }
   d.couponRate = normalizeCoupon(d.couponRate);
+  /* Trade Date 改咗（或者之前已儲存嘅來源日期同 Trade Date 對唔上）：
+     自動填入嘅 Issue price 清走，用新 Trade Date 重新補回（先用已存
+     歷史即刻補，補唔到就標待更新等自動更新拉取）；人手輸入嘅唔郁。
+     期初價變咗，舊 koHit 標記一齊清走，補回後全段重掃首次到 KO。 */
+  var refilledInitial = 0, pendingInitial = 0;
+  var oldRecord = editingId ? trades.find(function (x) { return x.id === editingId; }) : null;
+  d.basket.forEach(function (u) {
+    var oldU = oldRecord ? oldRecord.basket.find(function (o) {
+      return o.code.toUpperCase() === u.code.toUpperCase() && o.market === u.market;
+    }) : null;
+    var tradeDateChanged = !!(oldRecord && d.tradeDate !== oldRecord.tradeDate &&
+      oldU && (oldU.initialPriceAuto || oldU.initialPriceDate) &&
+      posPrice(u.initialPrice) != null && u.initialPrice === oldU.initialPrice);
+    if (tradeDateChanged || initialPriceMismatched(d, u)) clearAutoInitialPrice(u);
+    if (posPrice(u.initialPrice) == null && u.initialPriceAuto) {
+      if (refillInitialFromHistory(d, u)) refilledInitial++;
+      else pendingInitial++;
+    }
+  });
   /* auto koHit memory: latest close at/above KO price marks the hit */
   sanitizeTradePrices(d);
   d.basket.forEach(function (u) {
@@ -1711,7 +2008,11 @@ function saveTrade() {
   if (editingId) {
     var idx = trades.findIndex(function (t) { return t.id === editingId; });
     if (idx >= 0) trades[idx] = d;
-    toast("已更新記錄。");
+    toast(refilledInitial > 0
+      ? "已更新記錄，Issue price 已跟新 Trade Date 重新填入，KO 判定已重新掃描。"
+      : pendingInitial > 0
+        ? "已更新記錄，Issue price 待更新，會自動用新 Trade Date 收市價補回。"
+        : "已更新記錄。");
   } else {
     d.id = uid();
     trades.push(d);
@@ -1755,9 +2056,11 @@ function savePrice() {
     if (c != null && dt) u.closeDate = dt;
     var init = posPrice(num("p-init-" + i));
     if (init != null && posPrice(u.initialPrice) == null) {
+      /* 喺度人手填嘅期初價當人手輸入，唔標自動來源日期 */
       u.initialPrice = init;
       u.initialPricePending = false;
-      u.initialPriceDate = t.tradeDate;
+      u.initialPriceDate = null;
+      u.initialPriceAuto = false;
     }
     var call = callPriceOf(t, u);
     if (call != null && call > 0 && posPrice(u.closePrice) != null && u.closePrice >= call && !u.koHit) {
@@ -1830,7 +2133,8 @@ function fetchDeliveryFxRate(t, delivered, forDate) {
 }
 function fetchExpiryClose(t, delivered, forDate) {
   var u = delivered.entry;
-  return fetchSymbolQuote({ code: u.code, market: u.market, needFrom: forDate })
+  return fetchSymbolQuote({ code: u.code, market: u.market, needFrom: forDate,
+      tencentSymbol: u.tencentSymbol || null })
     .then(function (q) {
       var best = null;
       (q.bars || []).forEach(function (b) {
@@ -2092,6 +2396,7 @@ function derivedUnderlyings(t) {
     return {
       code: u.code, market: u.market, stockName: u.stockName || "", currency: t.currency,
       initialPrice: posPrice(u.initialPrice), initialPriceDate: u.initialPriceDate,
+      initialPriceAuto: !!u.initialPriceAuto,
       initialPricePending: posPrice(u.initialPrice) == null, closePrice: posPrice(u.closePrice),
       closeChange: u.closeChange, closeChangePercent: u.closeChangePercent, closeDate: u.closeDate,
       callPrice: callPriceOf(t, u), strikePrice: strikePriceOf(t, u),
@@ -2340,19 +2645,31 @@ function previewCsv(text) {
         return o.code.replace(/^0+(?=\d)/, "") === codeUp.replace(/^0+(?=\d)/, "");
       }) : null;
       if (initPx == null && prev && posPrice(prev.initialPrice) != null) initPx = prev.initialPrice;
+      /* CSV 嘅 Trade Date 同現有記錄唔同、期初價又係之前自動填入嘅：
+         清走等匯入後用新 Trade Date 重新補回，唔好留舊日期舊價 */
+      var csvRefillInitial = !!(existing && prev && tradeDate !== existing.tradeDate &&
+        (prev.initialPriceAuto || prev.initialPriceDate) && initPx === prev.initialPrice);
+      if (csvRefillInitial) initPx = null;
       basket.push({
         code: codeUp, market: isHK ? "HK" : "US",
         stockName: prev ? (prev.stockName || "") : "",
         initialPrice: initPx,
         initialPriceDate: initPx != null && prev && prev.initialPrice === initPx ? (prev.initialPriceDate || null) : null,
+        initialPriceAuto: csvRefillInitial ||
+          !!(initPx != null && prev && prev.initialPrice === initPx &&
+             (prev.initialPriceAuto || prev.initialPriceDate)),
         initialPricePending: initPx == null,
         closePrice: posPrice(plainNum(slotCol(row, "latest price", s))) ||
           (prev ? posPrice(prev.closePrice) : null),
         closeChange: prev && posPrice(plainNum(slotCol(row, "latest price", s))) == null ? (prev.closeChange != null ? prev.closeChange : null) : null,
         closeChangePercent: prev && posPrice(plainNum(slotCol(row, "latest price", s))) == null ? (prev.closeChangePercent != null ? prev.closeChangePercent : null) : null,
         closeDate: prev && posPrice(plainNum(slotCol(row, "latest price", s))) == null ? (prev.closeDate || null) : null,
-        koHit: !!(prev && prev.koHit && initPx != null),
-        koHitDate: prev && prev.koHit && initPx != null ? (prev.koHitDate || null) : null,
+        koHit: !csvRefillInitial && !!(prev && prev.koHit && initPx != null),
+        koHitDate: !csvRefillInitial && prev && prev.koHit && initPx != null ? (prev.koHitDate || null) : null,
+        history: prev && Array.isArray(prev.history) ? prev.history : [],
+        historyFrom: prev ? (prev.historyFrom || null) : null,
+        historyTo: prev ? (prev.historyTo || null) : null,
+        tencentSymbol: prev ? (prev.tencentSymbol || null) : null,
         high52: prev ? (prev.high52 != null ? prev.high52 : null) : null,
         low52: prev ? (prev.low52 != null ? prev.low52 : null) : null
       });
@@ -2456,11 +2773,15 @@ function normalizeImported(raw) {
         code: String(b.code || "").toUpperCase(), market: b.market || "HK",
         stockName: b.stockName || "", initialPrice: posPrice(b.initialPrice),
         initialPriceDate: b.initialPriceDate || null,
+        initialPriceAuto: !!b.initialPriceAuto || !!b.initialPriceDate,
         initialPricePending: !!b.initialPricePending || b.initialPrice == null,
         closePrice: posPrice(b.closePrice),
         closeChange: b.closeChange != null ? b.closeChange : null,
         closeChangePercent: b.closeChangePercent != null ? b.closeChangePercent : null,
         closeDate: b.closeDate || null, koHit: !!b.koHit, koHitDate: b.koHitDate || null,
+        history: Array.isArray(b.history) ? b.history : [],
+        historyFrom: b.historyFrom || null, historyTo: b.historyTo || null,
+        tencentSymbol: b.tencentSymbol || null,
         high52: b.high52 != null ? b.high52 : null, low52: b.low52 != null ? b.low52 : null
       };
     });
@@ -2469,11 +2790,15 @@ function normalizeImported(raw) {
       return {
         code: String(b.code || "").toUpperCase(), market: b.market || "HK",
         stockName: b.stockName || "", initialPrice: posPrice(b.initialPrice),
-        initialPriceDate: b.initialPriceDate || null, initialPricePending: !!b.initialPricePending,
+        initialPriceDate: b.initialPriceDate || null,
+        initialPriceAuto: !!b.initialPriceAuto || !!b.initialPriceDate, initialPricePending: !!b.initialPricePending,
         closePrice: posPrice(b.closePrice),
         closeChange: b.closeChange != null ? b.closeChange : null,
         closeChangePercent: b.closeChangePercent != null ? b.closeChangePercent : null,
         closeDate: b.closeDate || null, koHit: !!b.koHit, koHitDate: b.koHitDate || null,
+        history: Array.isArray(b.history) ? b.history : [],
+        historyFrom: b.historyFrom || null, historyTo: b.historyTo || null,
+        tencentSymbol: b.tencentSymbol || null,
         high52: b.high52 != null ? b.high52 : null, low52: b.low52 != null ? b.low52 : null
       };
     });
@@ -2582,6 +2907,314 @@ function readFile(input, cb) {
   });
 }
 
+/* ================= Final Termsheet PDF 上載解析 =================
+   用戶上載 final termsheet PDF，喺裝置本機用 pdf.js 抽文字解析
+   （唔上傳去任何伺服器），填入新增記錄表單俾用戶檢查同補基本
+   資料（客戶、RM、金額／張數、Fee），確認先儲存，唔會自動儲存。
+   先支援 BNP 格式（中英版，樣本 EL83921GKU）；其他發行商格式
+   未有樣本，抽唔到嘅欄位留空並列明，俾用戶手填，唔會估。 */
+var PDFJS_CDN = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+var pdfJsPromise = null;
+function loadPdfJs() {
+  if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  if (pdfJsPromise) return pdfJsPromise;
+  pdfJsPromise = new Promise(function (resolve, reject) {
+    var sc = document.createElement("script");
+    sc.src = PDFJS_CDN + "pdf.min.js";
+    sc.onload = function () {
+      if (!window.pdfjsLib) { reject(new Error("pdf.js 載入失敗")); return; }
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_CDN + "pdf.worker.min.js";
+      resolve(window.pdfjsLib);
+    };
+    sc.onerror = function () { pdfJsPromise = null; reject(new Error("pdf.js 載入失敗（網絡問題）")); };
+    document.head.appendChild(sc);
+  });
+  return pdfJsPromise;
+}
+function extractPdfText(file) {
+  return loadPdfJs().then(function (pdfjsLib) {
+    return file.arrayBuffer().then(function (buf) {
+      return pdfjsLib.getDocument({ data: buf }).promise;
+    }).then(function (pdf) {
+      var pages = [];
+      function nextPage(n) {
+        if (n > pdf.numPages) return Promise.resolve(pages.join("\n"));
+        return pdf.getPage(n).then(function (page) {
+          return page.getTextContent();
+        }).then(function (tc) {
+          /* 按 y 座標分行、行內按 x 排序，保留表格行結構 */
+          var lines = {};
+          tc.items.forEach(function (item) {
+            if (!item.str) return;
+            var y = Math.round(item.transform[5]);
+            if (!lines[y]) lines[y] = [];
+            lines[y].push({ x: item.transform[4], str: item.str });
+          });
+          var text = Object.keys(lines).map(Number).sort(function (a, b) { return b - a; })
+            .map(function (y) {
+              return lines[y].sort(function (a, b) { return a.x - b.x; })
+                .map(function (i) { return i.str; }).join(" ");
+            }).join("\n");
+          pages.push(text);
+          return nextPage(n + 1);
+        });
+      }
+      return nextPage(1);
+    });
+  });
+}
+var TS_MONTHS = { january: 1, february: 2, march: 3, april: 4, may: 5, june: 6,
+  july: 7, august: 8, september: 9, october: 10, november: 11, december: 12,
+  jan: 1, feb: 2, mar: 3, apr: 4, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9,
+  oct: 10, nov: 11, dec: 12 };
+var TS_CCY_NAMES = { "澳元": "AUD", "港元": "HKD", "美元": "USD", "歐元": "EUR",
+  "英鎊": "GBP", "日圓": "JPY", "日元": "JPY", "加元": "CAD", "紐元": "NZD",
+  "人民幣": "CNH", "離岸人民幣": "CNH" };
+function tsParseDateIn(text) {
+  if (!text) return null;
+  var m = text.match(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/);
+  if (m) return m[1] + "-" + pad2(Number(m[2])) + "-" + pad2(Number(m[3]));
+  m = text.match(/(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+)\.?,?\s+(\d{4})/);
+  if (m && TS_MONTHS[m[2].toLowerCase()])
+    return m[3] + "-" + pad2(TS_MONTHS[m[2].toLowerCase()]) + "-" + pad2(Number(m[1]));
+  m = text.match(/([A-Za-z]+)\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})/);
+  if (m && TS_MONTHS[m[1].toLowerCase()])
+    return m[3] + "-" + pad2(TS_MONTHS[m[1].toLowerCase()]) + "-" + pad2(Number(m[2]));
+  m = text.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return m[1] + "-" + pad2(Number(m[2])) + "-" + pad2(Number(m[3]));
+  return null;
+}
+function tsDateAfterLabel(text, labels) {
+  for (var i = 0; i < labels.length; i++) {
+    var idx = text.indexOf(labels[i]);
+    while (idx >= 0) {
+      var d = tsParseDateIn(text.slice(idx + labels[i].length, idx + labels[i].length + 220));
+      if (d) return d;
+      idx = text.indexOf(labels[i], idx + labels[i].length);
+    }
+  }
+  return null;
+}
+function tsPercentagesOfInitial(section) {
+  if (!section) return [];
+  var out = [], m;
+  var re1 = /\(\s*([\d][\d\s.]*?)\s*%\s*of\s+the\s+Initial\s+Spot\s+Price\)/gi;
+  while ((m = re1.exec(section)) !== null) out.push(parseFloat(m[1].replace(/\s/g, "")));
+  var re2 = /初始現貨價的\s*([\d][\d\s.]*?)\s*%/g;
+  while ((m = re2.exec(section)) !== null) out.push(parseFloat(m[1].replace(/\s/g, "")));
+  return out.filter(function (v) { return isFinite(v) && v > 0; });
+}
+function tsChineseNumeral(s) {
+  var map = { "一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7,
+    "八": 8, "九": 9, "十": 10 };
+  if (!s) return null;
+  if (s.length === 1) return map[s] || null;
+  if (s[0] === "十") return 10 + (map[s[1]] || 0);
+  if (s[1] === "十") return (map[s[0]] || 0) * 10 + (map[s[2]] || 0);
+  return null;
+}
+function parseTermsheetText(rawText) {
+  var text = String(rawText || "").replace(/\r/g, "");
+  var flat = text.replace(/[ \t]+/g, " ");
+  var p = { missing: [], notes: [] };
+  /* 發行商 */
+  if (/BNP Paribas|法國巴黎銀行/.test(flat)) p.issuer = "BNP";
+  else if (/Goldman Sachs|高盛/.test(flat)) p.issuer = "GS";
+  else if (/\bUBS\b|瑞銀/.test(flat)) p.issuer = "UBS";
+  else if (/\bHSBC\b|匯豐/.test(flat)) p.issuer = "HSBC";
+  if (!p.issuer) p.missing.push("發行商");
+  else if (p.issuer !== "BNP")
+    p.notes.push("呢份唔係 BNP 格式（" + p.issuer + "），解析以 BNP 樣本為準，抽唔到嘅欄位要手填同逐項核對。");
+  /* Issuer Code */
+  var m = flat.match(/(?:Series Number|系列編號|our ref\.?|參考號碼)\s*[:：]?\s*([A-Z0-9]{6,})/i) ||
+    flat.match(/\b(EL[0-9A-Z]{8})\b/);
+  p.issuerCode = m ? m[1].toUpperCase() : null;
+  if (!p.issuerCode) p.missing.push("發行商編號 Issuer Code");
+  /* 產品類型 */
+  if (/Potential Bonus|紅利增強|\bPBE\b/.test(flat)) p.product = "PBE";
+  else if (/Fixed Cash Distribution|固定現金派息|Fixed Potential Cash/.test(flat)) p.product = "FCN";
+  else { p.product = "FCN"; p.notes.push("產品類型抽唔到，暫填 FCN，請核對。"); }
+  /* 貨幣 */
+  m = flat.match(/(?:Settlement Currency|結算貨幣)\s*[:：]?\s*([A-Z]{3}|澳元|港元|美元|歐元|英鎊|日圓|日元|加元|紐元|離岸人民幣|人民幣)/);
+  if (m) p.currency = TS_CCY_NAMES[m[1]] || m[1];
+  if (!p.currency) {
+    m = flat.match(/(?:Nominal Amount|面值)\s*[:：]?\s*([A-Z]{3}|澳元|港元|美元|歐元|英鎊|日圓|日元|加元|紐元|人民幣)\s*[\d,]+/);
+    if (m) p.currency = TS_CCY_NAMES[m[1]] || m[1];
+  }
+  if (!p.currency || CURRENCIES.indexOf(p.currency) < 0) {
+    p.currency = null; p.missing.push("貨幣");
+  }
+  /* 面值同發行量（只作參考，金額要用戶填自己客戶嗰份） */
+  m = flat.match(/(?:Nominal Amount|面值)\s*[:：]?\s*(?:[A-Z]{3}|澳元|港元|美元|歐元|英鎊|日圓|日元|加元|紐元|人民幣)?\s*([\d,]+(?:\.\d+)?)/);
+  p.denomination = m ? parseFloat(m[1].replace(/,/g, "")) : null;
+  m = flat.match(/(?:Issue Size|發行量)\s*[:：]?\s*(?:[A-Z]{3}|澳元|港元|美元|歐元|英鎊|日圓|日元|加元|紐元|人民幣)?\s*([\d,]+(?:\.\d+)?)\s*(?:,?\s*being\s+(\d+)\s+ELIs|，?\s*即\s*(\d+)\s*份)?/);
+  if (m) {
+    p.issueSize = parseFloat(m[1].replace(/,/g, ""));
+    p.issueUnits = m[2] || m[3] ? Number(m[2] || m[3]) : null;
+  }
+  /* 日期 */
+  p.tradeDate = tsDateAfterLabel(flat, ["Trade Date", "交易日期"]);
+  p.issueDate = tsDateAfterLabel(flat, ["Issue Date", "發行日期"]);
+  p.maturityDate = tsDateAfterLabel(flat, ["Expiry Date", "屆滿日期"]);
+  p.settlementDate = tsDateAfterLabel(flat, ["Settlement Date", "結算日期"]);
+  p.callCommencementDate = tsDateAfterLabel(flat, ["Call Date(s)", "Call Dates", "贖回日期"]);
+  [["Trade Date", p.tradeDate], ["Issue Date", p.issueDate],
+   ["Call Commencement", p.callCommencementDate], ["Expiry Date", p.maturityDate],
+   ["Settlement Date", p.settlementDate]].forEach(function (pair) {
+    if (!pair[1]) p.missing.push(pair[0]);
+  });
+  /* KO 類型 */
+  if (/Daily Memory|每日記憶型/.test(flat)) p.koType = "Memory Daily";
+  else if (/Periodic Autocall|定期自動贖回/.test(flat)) p.koType = "Period End";
+  else if (/Daily Autocall|每日自動贖回/.test(flat)) p.koType = "Daily";
+  if (!p.koType && p.product !== "PBE") p.missing.push("KO 類型");
+  /* 表格分段：表1（underlying＋行使價%）、表3（自動贖回價%） */
+  var t1 = flat.search(/TABLE 1|表\s*1/);
+  var t2 = flat.search(/TABLE 2|表\s*2/);
+  var t3 = flat.search(/TABLE 3|表\s*3/);
+  var table1 = t1 >= 0 ? flat.slice(t1, t2 > t1 ? t2 : undefined) : "";
+  var table3 = t3 >= 0 ? flat.slice(t3) : "";
+  var strikePcts = tsPercentagesOfInitial(table1);
+  p.strikeRatio = strikePcts.length ? strikePcts[0] : null;
+  if (p.strikeRatio == null) p.missing.push("Strike %");
+  var koPcts = tsPercentagesOfInitial(table3);
+  p.koLevel = koPcts.length ? koPcts[0] : null;
+  if (p.koLevel == null && p.product !== "PBE") p.missing.push("KO %");
+  var distinctKo = koPcts.filter(function (v, i) { return koPcts.indexOf(v) === i; });
+  if (distinctKo.length > 1)
+    p.notes.push("termsheet 各觀察期 KO % 唔同（" + distinctKo.join("%、") +
+      "%），app 只存一個 KO 水平，暫填第一期 " + p.koLevel + "%，請核對。");
+  /* KI */
+  if (/Knock-in Event\s+Not Applicable|生效事件\s*不適用|No Knock-in|不設生效機制/.test(flat)) {
+    p.kiType = "None"; p.kiLevel = null;
+  } else if (/Knock-in|生效/.test(flat)) {
+    p.kiType = /Daily Knock-in|每日生效/.test(flat) ? "AKI" : "EKI";
+    m = flat.match(/(?:Knock-in Price|生效價)[^%]{0,120}?([\d]+(?:\.\d+)?)\s*%/);
+    p.kiLevel = m ? parseFloat(m[1]) : null;
+    if (p.kiLevel == null) p.missing.push("KI 水平 %");
+  } else {
+    p.kiType = "None"; p.kiLevel = null; p.missing.push("KI 類型（暫填無 KI，請核對）");
+  }
+  /* 票息率：每期固定派息率 × 12 = 年率 */
+  m = flat.match(/(?:Fixed Cash Distribution(?:\s+Rate)?|固定現金派息率)\s*[:：]?\s*([\d]+(?:\.\d+)?)\s*%/);
+  if (m) {
+    p.couponPerPeriod = parseFloat(m[1]);
+    p.couponRate = Math.round(p.couponPerPeriod * 12 * 100) / 100;
+  } else p.missing.push("票息率 Coupon");
+  /* 觀察期數 */
+  m = flat.match(/to\s+the\s+(\d+)(?:st|nd|rd|th)?\s+Observation\s+Period/);
+  if (m) p.observationPeriods = Number(m[1]);
+  else {
+    m = flat.match(/至第([一二三四五六七八九十]+)個觀察期/);
+    if (m) p.observationPeriods = tsChineseNumeral(m[1]);
+  }
+  /* Underlying（表1 每行：名稱 代號 市場 相關貨幣 期初價 行使價） */
+  p.basket = [];
+  var seenCodes = {};
+  var tsLines = text.split("\n");
+  tsLines.forEach(function (line, lineIdx) {
+    var lm = line.match(/^(.*?)\b(\d{1,5}|[A-Z]{1,6}(?:\.[A-Z])?)\s+(HK|US|UW|UN|UQ|NA)\b\s*(.*)$/);
+    if (!lm) return;
+    var code = lm[2].toUpperCase(), marketTag = lm[3];
+    if (seenCodes[code]) return;
+    var rest = lm[4] || "";
+    var prices = [];
+    var priceRe = /([\d,]+\.\d{2,4})/g, pm;
+    while ((pm = priceRe.exec(rest)) !== null) prices.push(parseFloat(pm[1].replace(/,/g, "")));
+    var prevLineForRow = "";
+    if (prices.length === 0) {
+      /* 中文版有時代號自己一行、名稱同價格喺上一行 */
+      prevLineForRow = tsLines[lineIdx - 1] || "";
+      while ((pm = priceRe.exec(prevLineForRow)) !== null)
+        prices.push(parseFloat(pm[1].replace(/,/g, "")));
+      if (prices.length === 0) return;
+    }
+    /* 只收表1 範圍入面嘅行（用代號喺 table1 出現嚟確認） */
+    if (table1 && table1.indexOf(code + " " + marketTag) < 0 &&
+        table1.indexOf(code + marketTag) < 0) return;
+    seenCodes[code] = true;
+    var name = lm[1].replace(/\s+/g, " ").trim()
+      .replace(/^(Reference Stock|參考股票|Stock Code|股份代號)\s*/i, "");
+    if (!name && prevLineForRow)
+      name = prevLineForRow.split(/\s{2,}|\t/)[0].replace(/\s+/g, " ").trim();
+    var nextLine = (tsLines[lineIdx + 1] || "").trim();
+    var cont = nextLine.match(/^(司|Ltd\.?|Limited|Inc\.?|Corporation)(\s|\(|$)/);
+    if (cont) name += (/^[\u4e00-\u9fff]/.test(cont[1]) ? "" : " ") + cont[1];
+    p.basket.push({
+      code: code, market: marketTag === "HK" ? "HK" : "US",
+      stockName: name, initialPrice: prices[0]
+    });
+  });
+  if (p.basket.length === 0) p.missing.push("相關股票（代號／期初價）");
+  if (p.basket.length > 4) {
+    p.notes.push("termsheet 有 " + p.basket.length + " 隻相關股票，app 最多存 4 隻，已填頭 4 隻。");
+    p.basket = p.basket.slice(0, 4);
+  }
+  return p;
+}
+function termsheetDraft(p) {
+  var d = blankDraft();
+  d.issuer = p.issuer || "BNP";
+  d.issuerCode = p.issuerCode || "";
+  d.product = p.product || "FCN";
+  d.currency = p.currency || "HKD";
+  d.notional = null;
+  d.feeRate = null;
+  d.clientName = "";
+  d.rmName = "";
+  if (p.tradeDate) d.tradeDate = p.tradeDate;
+  d.issueDate = p.issueDate || null;
+  d.callCommencementDate = p.callCommencementDate || null;
+  if (p.maturityDate) d.maturityDate = p.maturityDate;
+  d.settlementDate = p.settlementDate || null;
+  d.koType = p.koType || "Daily";
+  d.koLevel = p.koLevel != null ? p.koLevel : null;
+  d.strikeRatio = p.strikeRatio != null ? p.strikeRatio : null;
+  d.kiType = p.kiType || "None";
+  d.kiLevel = p.kiLevel != null ? p.kiLevel : null;
+  d.couponRate = p.couponRate != null ? p.couponRate : null;
+  if (p.basket && p.basket.length) {
+    d.basket = p.basket.map(function (u) {
+      return { code: u.code, market: u.market, stockName: u.stockName || "",
+        initialPrice: u.initialPrice, initialPriceDate: p.tradeDate || null,
+        initialPriceAuto: false, initialPricePending: false,
+        closePrice: null, closeChange: null, closeChangePercent: null,
+        closeDate: null, koHit: false, koHitDate: null, high52: null, low52: null,
+        history: [], historyFrom: null, historyTo: null, tencentSymbol: null };
+    });
+  }
+  return d;
+}
+var formNotice = null;
+function handleTermsheetFile(file) {
+  if (!file) return;
+  toast("解析緊 termsheet PDF（本機處理，唔會上傳）…");
+  extractPdfText(file).then(function (text) {
+    if (!text || text.replace(/\s/g, "").length < 100) {
+      toast("呢份 PDF 抽唔到文字（可能係掃描圖片版），請手動新增記錄。", true);
+      return;
+    }
+    var p = parseTermsheetText(text);
+    var parsedBits = [];
+    if (p.issuerCode) parsedBits.push(p.issuerCode);
+    if (p.basket.length) parsedBits.push(p.basket.map(function (u) { return u.code; }).join("、"));
+    if (p.observationPeriods) parsedBits.push(p.observationPeriods + " 期觀察期");
+    if (p.denomination) parsedBits.push("面值 " + (p.currency || "") + " " +
+      p.denomination.toLocaleString("en-HK") + "／張");
+    if (p.issueUnits) parsedBits.push("發行量 " + p.issueUnits + " 張（成批，唔係你客戶嗰份）");
+    if (p.couponPerPeriod != null) parsedBits.push("每期派息 " + p.couponPerPeriod + "%");
+    formNotice = "<b>Termsheet 解析結果</b>（PDF 喺本機解析，冇上傳；下面欄位已自動填入，請逐項核對先儲存）" +
+      (parsedBits.length ? "<br>抽到：" + esc(parsedBits.join(" · ")) : "") +
+      (p.missing.length ? "<br>抽唔到、要手填：" + esc(p.missing.join("、")) : "") +
+      "<br>要手動補：客戶、RM、金額（張數 × 面值）、Fee。" +
+      (p.notes.length ? "<br>" + p.notes.map(esc).join("<br>") : "");
+    openForm(termsheetDraft(p));
+    toast("已填入 termsheet 條款，請檢查同補客戶／RM／金額／Fee 先儲存。");
+  }).catch(function (e) {
+    toast("解析唔到呢份 PDF（" + errText(e) + "），請手動新增記錄。", true);
+  });
+}
+
 /* ================= auto closing-price update =================
    開 app（同返到前景）時自動拉取最新「已收市」價格：
    - 主來源騰訊財經日線（有日期、港股有歷史；美股俾到最新收市同升跌），
@@ -2661,78 +3294,146 @@ function parseTencentBars(v) {
   });
   return bars.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
 }
-function fetchTencentQuote(sym, market, needFrom) {
-  var base = "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=";
-  var count = 10;
-  if (market === "HK" && needFrom) {
-    var span = daysBetweenISO(needFrom, marketClock("HK").date);
-    count = Math.min(320, Math.max(30, Math.ceil(span * 0.75) + 20));
+/* 歷史日線覆蓋是否足夠由 needFrom 掃到最新：第一根 bar 要喺
+   needFrom 前後 14 日內開始，bar 數要接近平日數（假期約扣 5%）。
+   美股冇交易所後綴嘅代號（usTSLA）騰訊只俾兩根垃圾 bar
+   （2011 年 + 最新），就係咁樣俾呢個檢查擋走，唔會當歷史用。 */
+function historyCoverageOk(bars, needFrom) {
+  if (!bars || bars.length === 0) return false;
+  if (!needFrom) return bars.length >= 5;
+  var inWin = bars.filter(function (b) { return b.date >= addDaysISO(needFrom, -14); });
+  if (inWin.length === 0) return false;
+  if (inWin[0].date > addDaysISO(needFrom, 14)) return false;
+  var weekdays = 0, d = inWin[0].date, last = inWin[inWin.length - 1].date;
+  while (d <= last) {
+    var dow = new Date(d + "T00:00:00").getDay();
+    if (dow >= 1 && dow <= 5) weekdays++;
+    d = addDaysISO(d, 1);
   }
-  return fetchJson(base + sym + ",day,,," + count + ",").then(function (j) {
-    var v = j && j.data && j.data[sym];
-    if (!v) throw new Error("no data");
-    var bars = parseTencentBars(v);
-    var qt = v.qt && v.qt[sym];
-    var qtInfo = null;
-    if (qt && parseFloat(qt[3]) > 0) {
-      qtInfo = {
-        name: qt[1] || "", codeSuffix: qt[2] || "", price: parseFloat(qt[3]),
-        prevClose: parseFloat(qt[4]) > 0 ? parseFloat(qt[4]) : null,
-        date: String(qt[30] || "").slice(0, 10).replace(/\//g, "-"),
-        changeAbs: isNaN(parseFloat(qt[31])) ? null : parseFloat(qt[31]),
-        changePct: isNaN(parseFloat(qt[32])) ? null : parseFloat(qt[32])
-      };
+  return inWin.length >= Math.max(3, weekdays * 0.8);
+}
+function parseTencentQuote(v, sym) {
+  var bars = parseTencentBars(v);
+  var qt = v && v.qt && v.qt[sym];
+  var qtInfo = null;
+  if (qt && parseFloat(qt[3]) > 0) {
+    qtInfo = {
+      name: qt[1] || "", codeSuffix: qt[2] || "", price: parseFloat(qt[3]),
+      prevClose: parseFloat(qt[4]) > 0 ? parseFloat(qt[4]) : null,
+      date: String(qt[30] || "").slice(0, 10).replace(/\//g, "-"),
+      changeAbs: isNaN(parseFloat(qt[31])) ? null : parseFloat(qt[31]),
+      changePct: isNaN(parseFloat(qt[32])) ? null : parseFloat(qt[32])
+    };
+  }
+  return { bars: bars, qt: qtInfo };
+}
+function fetchTencentQuote(sym, market, needFrom, knownSymbol) {
+  var base = "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=";
+  if (market === "HK") {
+    var count = 10;
+    if (needFrom) {
+      var span = daysBetweenISO(needFrom, marketClock("HK").date);
+      count = Math.min(320, Math.max(30, Math.ceil(span * 0.75) + 20));
     }
-    if (bars.length === 0 && !qtInfo) throw new Error("empty quote");
-    var quote = { bars: bars, qt: qtInfo, name: qtInfo ? qtInfo.name : "", source: "騰訊財經" };
-    /* 港股歷史唔夠舊嗰陣，用日期窗口逐段往前補（每段約 15 個月）。 */
-    function olderHK(rounds) {
-      if (market !== "HK" || !needFrom || rounds <= 0 || bars.length === 0) return Promise.resolve(quote);
-      if (bars[0].date <= addDaysISO(needFrom, -14)) return Promise.resolve(quote);
-      var end = addDaysISO(bars[0].date, -1), beg = addDaysISO(end, -450);
-      return fetchJson(base + sym + ",day," + beg + "," + end + ",320,")
-        .then(function (j2) {
-          var more = parseTencentBars(j2 && j2.data && j2.data[sym]);
-          if (more.length === 0) return quote;
-          var seen = {};
-          bars = more.concat(bars).filter(function (b) {
-            if (seen[b.date]) return false; seen[b.date] = true; return true;
-          }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
-          quote.bars = bars;
-          return olderHK(rounds - 1);
-        }, function () { return quote; });
-    }
-    return olderHK(5).then(function (q) {
-      /* 美股日線歷史騰訊俾唔齊；需要舊價（補 Issue／掃 KO）嗰陣
-         best-effort 試東方財富歷史，失敗就照用最新收市。 */
-      if (market !== "US" || !needFrom) return q;
-      var covers = q.bars.some(function (b) { return b.date <= needFrom && b.date >= addDaysISO(needFrom, -14); });
-      if (covers && q.bars.length > 5) return q;
-      var suffix = qtInfo ? String(qtInfo.codeSuffix).split(".").pop() : "";
-      var secidMarket = suffix === "N" ? "106" : suffix === "A" ? "107" : "105";
-      var code = sym.slice(2);
-      var url = "https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=" + secidMarket + "." + code +
-        "&ut=fa5fd1943c7b386f172d6893dbfba10b&fields1=f1,f2,f3&fields2=f51,f52,f53,f54,f55,f56" +
-        "&klt=101&fqt=0&beg=" + addDaysISO(needFrom, -14).replace(/-/g, "") +
-        "&end=" + marketClock("US").date.replace(/-/g, "");
-      return fetchJson(url, 7000).then(function (j3) {
-        var klines = j3 && j3.data && j3.data.klines;
-        if (Array.isArray(klines)) {
-          var seen = {};
-          q.bars.forEach(function (b) { seen[b.date] = true; });
-          klines.forEach(function (line) {
-            var p = String(line).split(",");
-            var close = parseFloat(p[2]);
-            if (/^\d{4}-\d{2}-\d{2}$/.test(p[0]) && close > 0 && !seen[p[0]]) {
-              seen[p[0]] = true; q.bars.push({ date: p[0], close: close });
-            }
-          });
-          q.bars.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
-        }
-        return q;
-      }, function () { return q; });
+    return fetchJson(base + sym + ",day,,," + count + ",").then(function (j) {
+      var v = j && j.data && j.data[sym];
+      if (!v) throw new Error("no data");
+      var parsed = parseTencentQuote(v, sym);
+      var bars = parsed.bars;
+      if (bars.length === 0 && !parsed.qt) throw new Error("empty quote");
+      var quote = { bars: bars, qt: parsed.qt, name: parsed.qt ? parsed.qt.name : "",
+        source: "騰訊財經", tencentSymbol: sym };
+      /* 港股歷史唔夠舊嗰陣，用日期窗口逐段往前補（每段約 15 個月）。 */
+      function olderHK(rounds) {
+        if (!needFrom || rounds <= 0 || bars.length === 0) return Promise.resolve(quote);
+        if (bars[0].date <= addDaysISO(needFrom, -14)) return Promise.resolve(quote);
+        var end = addDaysISO(bars[0].date, -1), beg = addDaysISO(end, -450);
+        return fetchJson(base + sym + ",day," + beg + "," + end + ",320,")
+          .then(function (j2) {
+            var more = parseTencentBars(j2 && j2.data && j2.data[sym]);
+            if (more.length === 0) return quote;
+            var seen = {};
+            bars = more.concat(bars).filter(function (b) {
+              if (seen[b.date]) return false; seen[b.date] = true; return true;
+            }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+            quote.bars = bars;
+            return olderHK(rounds - 1);
+          }, function () { return quote; });
+      }
+      return olderHK(5);
     });
-  });
+  }
+  /* 美股：歷史日線要用帶交易所後綴嘅代號（usTSLA.OQ、usJPM.N），
+     冇後綴（usTSLA）只俾最新價同兩根垃圾 bar，掃唔到歷史，
+     之前就係靠東方財富後備先掃到，唔穩定。先用已存低嘅後綴代號
+     直接拉全段歷史；冇存低就先拉一次冇後綴報價攞 qt 入面嘅
+     完整代號（TSLA.OQ），再用嗰個代號拉歷史，之後存入記錄。 */
+  var clock = marketClock("US");
+  var beg = needFrom ? addDaysISO(needFrom, -14) : addDaysISO(clock.date, -60);
+  function fetchHistory(fullSym) {
+    return fetchJson(base + fullSym + ",day," + beg + "," + clock.date + ",1000,")
+      .then(function (j) {
+        var v = j && j.data && j.data[fullSym];
+        if (!v) throw new Error("no data");
+        var parsed = parseTencentQuote(v, fullSym);
+        return { bars: parsed.bars, qt: parsed.qt, tencentSymbol: fullSym };
+      });
+  }
+  function eastmoneyMerge(quote) {
+    if (!needFrom || historyCoverageOk(quote.bars, needFrom)) return Promise.resolve(quote);
+    var suffix = quote.qt ? String(quote.qt.codeSuffix).split(".").pop() : "";
+    var secidMarket = suffix === "N" ? "106" : suffix === "A" ? "107" : "105";
+    var code = sym.slice(2);
+    var url = "https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=" + secidMarket + "." + code +
+      "&ut=fa5fd1943c7b386f172d6893dbfba10b&fields1=f1,f2,f3&fields2=f51,f52,f53,f54,f55,f56" +
+      "&klt=101&fqt=0&beg=" + beg.replace(/-/g, "") +
+      "&end=" + clock.date.replace(/-/g, "");
+    return fetchJson(url, 7000).then(function (j3) {
+      var klines = j3 && j3.data && j3.data.klines;
+      if (Array.isArray(klines)) {
+        var seen = {};
+        quote.bars.forEach(function (b) { seen[b.date] = true; });
+        klines.forEach(function (line) {
+          var p = String(line).split(",");
+          var close = parseFloat(p[2]);
+          if (/^\d{4}-\d{2}-\d{2}$/.test(p[0]) && close > 0 && !seen[p[0]]) {
+            seen[p[0]] = true; quote.bars.push({ date: p[0], close: close });
+          }
+        });
+        quote.bars.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+      }
+      return quote;
+    }, function () { return quote; });
+  }
+  function finish(hist, qtInfo) {
+    var quote = { bars: hist ? hist.bars : [], qt: qtInfo || (hist && hist.qt) || null,
+      name: qtInfo && qtInfo.name ? qtInfo.name : (hist && hist.qt ? hist.qt.name : ""),
+      source: "騰訊財經", tencentSymbol: hist ? hist.tencentSymbol : null };
+    if (quote.bars.length === 0 && !quote.qt) throw new Error("empty quote");
+    return eastmoneyMerge(quote);
+  }
+  function discover() {
+    return fetchJson(base + sym + ",day,,,10,").then(function (j) {
+      var v = j && j.data && j.data[sym];
+      if (!v) throw new Error("no data");
+      var parsed = parseTencentQuote(v, sym);
+      var fullSym = parsed.qt && parsed.qt.codeSuffix
+        ? "us" + String(parsed.qt.codeSuffix).toUpperCase() : null;
+      if (!fullSym || fullSym === knownSymbol) return finish(null, parsed.qt);
+      return fetchHistory(fullSym).then(function (hist) {
+        return finish(hist, parsed.qt);
+      }, function () { return finish(null, parsed.qt); });
+    });
+  }
+  if (knownSymbol) {
+    return fetchHistory(knownSymbol).then(function (hist) {
+      if (historyCoverageOk(hist.bars, needFrom) || !needFrom) return finish(hist, hist.qt);
+      return discover().then(function (q) {
+        return q.bars.length > hist.bars.length ? q : finish(hist, hist.qt);
+      }, function () { return finish(hist, hist.qt); });
+    }, function () { return discover(); });
+  }
+  return discover();
 }
 function fetchTradingViewQuote(code, market) {
   var fields = "close,change,change_abs,description";
@@ -2799,11 +3500,11 @@ function fetchEastmoneyHistory(s) {
 }
 function fetchSymbolQuote(s) {
   var sym = tencentSymbol(s.code, s.market);
-  return fetchTencentQuote(sym, s.market, s.needFrom)
+  return fetchTencentQuote(sym, s.market, s.needFrom, s.tencentSymbol || null)
     .catch(function () {
       /* 來源偶爾會限流，隔一陣重試一次先轉後備來源 */
       return new Promise(function (resolve) { setTimeout(resolve, 800); })
-        .then(function () { return fetchTencentQuote(sym, s.market, s.needFrom); });
+        .then(function () { return fetchTencentQuote(sym, s.market, s.needFrom, s.tencentSymbol || null); });
     })
     .catch(function () {
       return s.needFrom ? fetchEastmoneyHistory(s) : Promise.reject(new Error("no history needed"));
@@ -2859,6 +3560,13 @@ function applyQuote(t, u, q, needFrom, freezeLatest) {
       u.closeChange = latestChgAbs; out.changed = true;
     }
   }
+  /* Trade Date 改過、自動期初價來源日期對唔上：先清走舊價同舊
+     koHit 標記，下面用新 Trade Date 收市價重新補回並全段重掃。
+     人手輸入嘅期初價冇來源日期，唔會俾清走。 */
+  if (initialPriceMismatched(t, u)) {
+    clearAutoInitialPrice(u);
+    out.changed = true;
+  }
   /* 補返期初價：缺失／0 都補；Trade Date 已收市先填，
      非交易日用之前最近交易日（14 日內）並記低來源日期。 */
   if (posPrice(u.initialPrice) == null && t.tradeDate <= latest.date) {
@@ -2869,37 +3577,77 @@ function applyQuote(t, u, q, needFrom, freezeLatest) {
       u.initialPrice = bar.close;
       u.initialPriceDate = bar.date;
       u.initialPricePending = false;
+      u.initialPriceAuto = true;
       out.changed = true; out.filledIssue = true;
     }
   }
-  /* 掃描已收市歷史，記錄曾到 KO（Memory Daily 記憶；只加唔減） */
+  /* 存低全段歷史收市價（只存已收市日線，範圍 Trade Date 前後至
+     Expiry 前後）：之後每次開 app 都可以全段重掃首次到 KO 同計
+     交易日曆，唔使靠一次標記。覆蓋完整先更新 historyFrom/To，
+     俾累計票息知邊段日子可以用日線日期計實數。 */
+  if (q.tencentSymbol && u.tencentSymbol !== q.tencentSymbol) {
+    u.tencentSymbol = q.tencentSymbol; out.changed = true;
+  }
+  var sessionBars = q.bars.filter(function (b) {
+    return b.date <= clock.date && (b.date < clock.date || clock.sessionClosed);
+  });
+  if (sessionBars.length > 0) {
+    var pruneFrom = addDaysISO(t.tradeDate, -31);
+    var pruneTo = t.maturityDate ? addDaysISO(t.maturityDate, 31) : clock.date;
+    var merged = {};
+    historyBarsOf(u).forEach(function (b) {
+      if (b.date >= pruneFrom && b.date <= pruneTo) merged[b.date] = b.close;
+    });
+    var beforeCount = Object.keys(merged).length;
+    sessionBars.forEach(function (b) {
+      if (b.date >= pruneFrom && b.date <= pruneTo) merged[b.date] = b.close;
+    });
+    var mergedDates = Object.keys(merged).sort();
+    if (mergedDates.length > 900) mergedDates = mergedDates.slice(mergedDates.length - 900);
+    u.history = mergedDates.map(function (d) { return [d, merged[d]]; });
+    if (mergedDates.length !== beforeCount) out.changed = true;
+    if (historyCoverageOk(sessionBars, needFrom)) {
+      var coverFrom = needFrom ? addDaysISO(needFrom, -14) : sessionBars[0].date;
+      var coverTo = sessionBars[sessionBars.length - 1].date;
+      if (!u.historyFrom || coverFrom < u.historyFrom) { u.historyFrom = coverFrom; out.changed = true; }
+      if (!u.historyTo || coverTo > u.historyTo) { u.historyTo = coverTo; out.changed = true; }
+    }
+  }
+  /* 今次拉取嘅 bar 唔包括 Trade Date 嗰陣，用已存歷史補期初價 */
+  if (posPrice(u.initialPrice) == null && refillInitialFromHistory(t, u)) {
+    out.changed = true; out.filledIssue = true;
+  }
+  /* 全段重掃首次到 KO：歷史入面有較早嘅首次日就修正標記日期，
+     唔會俾之前歷史未拉齊嗰陣標錯嘅較後日子定死。 */
   if (t.product !== "PBE") {
-    var call = callPriceOf(t, u);
-    if (call != null && call > 0) {
-      var start = t.callCommencementDate && t.callCommencementDate > t.tradeDate
-        ? t.callCommencementDate : t.tradeDate;
-      var hit = null;
-      completed.forEach(function (b) {
-        if (!hit && b.date >= start && b.close >= call - 1e-9) hit = b;
-      });
-      if (hit && (!u.koHit || !u.koHitDate || hit.date < u.koHitDate)) {
-        u.koHit = true; u.koHitDate = hit.date;
-        out.changed = true; out.koHit = true;
-      }
+    var hitDate = firstKoHitDateOf(t, u);
+    if (hitDate && (!u.koHit || !u.koHitDate || hitDate < u.koHitDate)) {
+      u.koHit = true; u.koHitDate = hitDate;
+      out.changed = true; out.koHit = true;
     }
   }
   if (!u.stockName && q.name) { u.stockName = q.name; out.changed = true; }
   return out;
 }
 function needFromFor(t, u) {
-  var need = null;
-  if (posPrice(u.initialPrice) == null) need = t.tradeDate;
-  if (t.product !== "PBE" && !u.koHit) {
-    var start = t.callCommencementDate && t.callCommencementDate > t.tradeDate
-      ? t.callCommencementDate : t.tradeDate;
-    if (!need || start < need) need = start;
-  }
+  /* FCN 每次更新都要由最早相關日子（Trade／Call Commencement／
+     觀察期開始，取最早）全段拉歷史重掃：曾到 KO 唔可以標咗就唔再
+     掃，否則歷史未拉齊嗰陣標錯嘅較後日期會永遠改唔返，累計票息
+     嘅交易日曆亦要全段日線。PBE 只需要補期初價嗰陣先拉歷史。 */
+  if (t.product === "PBE")
+    return posPrice(u.initialPrice) == null ? t.tradeDate : null;
+  var need = t.tradeDate;
+  if (t.callCommencementDate && t.callCommencementDate < need) need = t.callCommencementDate;
+  var bounds = observationBoundariesOf(t);
+  if (bounds && bounds[0] < need) need = bounds[0];
   return need;
+}
+function historyCompleteFor(t, u, today) {
+  var need = needFromFor(t, u);
+  if (!need) return true;
+  if (!u.historyFrom || u.historyFrom > need || !u.historyTo) return false;
+  var upto = t.maturityDate && t.maturityDate < today ? t.maturityDate : today;
+  return u.historyTo >= addDaysISO(upto, -10);
 }
 function updateAllPrices(opts) {
   opts = opts || {};
@@ -2914,13 +3662,18 @@ function updateAllPrices(opts) {
        否則 KO／接貨價永遠待更新；補價嗰陣凍結最新價。
        人手指定更新嗰筆就照常更新。 */
     var missingInit = t.basket.some(function (u) { return posPrice(u.initialPrice) == null; });
-    if (settled && !missingInit && !opts.onlyId) return;
+    /* 已結算但歷史未拉齊嘅都要補拉一次（凍結最新價），否則首次到
+       KO 日期同累計票息交易日曆永遠修正唔到；拉齊之後就跳過。 */
+    var needsHistory = t.basket.some(function (u) { return !historyCompleteFor(t, u, today); });
+    if (settled && !missingInit && !needsHistory && !opts.onlyId) return;
     var freezeLatest = settled && !opts.onlyId;
     t.basket.forEach(function (u) {
       if (!u.code) return;
       var key = u.market + "|" + u.code.toUpperCase();
       var need = needFromFor(t, u);
-      if (!jobs[key]) jobs[key] = { code: u.code, market: u.market, needFrom: need, targets: [] };
+      if (!jobs[key]) jobs[key] = { code: u.code, market: u.market, needFrom: need,
+        tencentSymbol: u.tencentSymbol || null, targets: [] };
+      if (!jobs[key].tencentSymbol && u.tencentSymbol) jobs[key].tencentSymbol = u.tencentSymbol;
       if (need && (!jobs[key].needFrom || need < jobs[key].needFrom)) jobs[key].needFrom = need;
       jobs[key].targets.push({ t: t, u: u, needFrom: need, freezeLatest: freezeLatest });
     });
@@ -3004,10 +3757,11 @@ document.addEventListener("click", function (e) {
         if (c2) c2.scrollIntoView({ behavior: "smooth" });
       }, 50); }
   }
-  else if (a === "new-trade") openForm(blankDraft());
+  else if (a === "new-trade") { formNotice = null; openForm(blankDraft()); }
+  else if (a === "upload-termsheet") document.getElementById("termsheetFile").click();
   else if (a === "edit-trade") {
     var t = trades.find(function (x) { return x.id === el.getAttribute("data-id"); });
-    if (t) openForm(draftFromTrade(t));
+    if (t) { formNotice = null; openForm(draftFromTrade(t)); }
   }
   else if (a === "close-form") closeForm();
   else if (a === "save-trade") saveTrade();
@@ -3109,7 +3863,43 @@ document.addEventListener("focusout", function (e) {
   if (e.target.id === "f-coupon") { adjustCouponField(); refreshFormPreviews(); }
 });
 document.addEventListener("change", function (e) {
+  if (e.target.id === "termsheetFile") {
+    var tsFile = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (tsFile) handleTermsheetFile(tsFile);
+    return;
+  }
   if (e.target.id === "f-coupon") adjustCouponField();
+  /* 改 Trade Date：自動填入嘅 Issue price 同來源日期即刻清走顯示
+     待更新，儲存後用新 Trade Date 收市價重新補回（假期用之前最近
+     交易日）；人手改過嘅期初價唔會俾清走。 */
+  if (e.target.id === "f-tradedate" && editingId) {
+    var oldTrade = trades.find(function (x) { return x.id === editingId; });
+    var newTradeDate = e.target.value;
+    if (oldTrade && newTradeDate && newTradeDate !== oldTrade.tradeDate) {
+      var bi = 0;
+      while (document.getElementById("b-code-" + bi)) {
+        var codeEl = document.getElementById("b-code-" + bi);
+        var initEl = document.getElementById("b-init-" + bi);
+        var dateEl = document.getElementById("b-initdate-" + bi);
+        var matchOld = oldTrade.basket.find(function (o) {
+          return o.code.toUpperCase() === String(codeEl.value).trim().toUpperCase();
+        });
+        if (matchOld && (matchOld.initialPriceAuto || matchOld.initialPriceDate) &&
+            posPrice(num("b-init-" + bi)) === matchOld.initialPrice) {
+          if (initEl) initEl.value = "";
+          if (dateEl) dateEl.value = "";
+          var pendEl = document.getElementById("b-pending-" + bi);
+          if (pendEl) pendEl.checked = true;
+          var hitEl = document.getElementById("b-kohit-" + bi);
+          if (hitEl) hitEl.checked = false;
+          var hitDateEl = document.getElementById("b-kohitdate-" + bi);
+          if (hitDateEl) hitDateEl.value = "";
+        }
+        bi++;
+      }
+    }
+  }
   if (e.target.id === "autoPriceToggle") {
     autoPrice.enabled = e.target.checked;
     saveAutoPricePref();
