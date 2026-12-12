@@ -812,11 +812,16 @@ function monthlyInterestOf(t) {
   if (t.product === "PBE" || t.couponRate == null || t.notional == null) return null;
   return (t.notional * (t.couponRate / 100)) / 12;
 }
+/* FCN 總回報用實際日數（Actual/365，同累計票息同一基準）：本金 × 票息率 ×（Issue→Expiry 日數）÷365，
+   唔係每月利息 × Tenor 月數（會漏尾段唔足一個月嘅日數）。PBE 維持 Flat Coupon × 本金。 */
 function totalReturnOf(t) {
-  if (t.notional == null) return null;
-  if (t.product === "PBE") return t.couponRate != null ? t.notional * (t.couponRate / 100) : null;
-  var m = monthlyInterestOf(t), tenor = tenorMonthsOf(t);
-  return m != null && tenor != null ? m * tenor : null;
+  if (t.notional == null || t.couponRate == null) return null;
+  if (t.product === "PBE") return t.notional * (t.couponRate / 100);
+  var start = t.issueDate || t.tradeDate;
+  if (!start || !t.maturityDate) return null;
+  var days = daysBetweenISO(start, t.maturityDate);
+  if (days < 0) return null;
+  return (t.notional * (t.couponRate / 100) * days) / 365;
 }
 function accruedCouponOf(t, today) {
   if (t.couponRate == null || t.notional == null) return null;
