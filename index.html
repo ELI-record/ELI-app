@@ -205,7 +205,10 @@
         min-height: 64px;
       }
       .tile b { display: block; font-size: 20px; line-height: 1.2; }
-      .tile span { font-size: 11.5px; color: var(--dim); letter-spacing: .02em; }
+      .tile span { display: block; font-size: 11.5px; color: var(--dim); letter-spacing: .02em; }
+      /* 格仔中英對照：中文名行先、較大較實；英文名細一級喺下面 */
+      .tile .tile-zh { font-size: 13px; font-weight: 700; color: var(--text); line-height: 1.4; }
+      .tile .tile-en { font-size: 10.5px; letter-spacing: .06em; line-height: 1.35; }
       .tile { position: relative; }
       .tile.hot { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 14%, var(--surface)); }
       .tile.hot b { color: var(--gold-ink); }
@@ -1711,67 +1714,95 @@ function pbeTotalDueOf(t, today) {
 }
 
 /* ================= alerts ================= */
+/* 提醒／需要跟進分類（次序即格仔次序，中英對照）：
+   1 已提早贖回、2 30 日內到期、3 已到期（未結算）、
+   4 已到期・接貨（合併舊 EXECUTED 同已結算・已接貨）、
+   5 有機會 Call、6 有機會接貨（合併舊 NEAR BARRIER 同 KI BREACHED）、
+   最後 ISSUE 待更新（期初價／資料未齊）。同一記錄符合多類，
+   照舊會同時出現喺多格。 */
 var ALERT_TYPE_LABELS = {
-  earlyCall: "EARLY CALL", expiring: "30 日內到期", overdue: "OVERDUE",
-  executed: "EXECUTED", settledDelivered: "已結算・已接貨",
-  nearCall: "NEAR CALL", near: "NEAR BARRIER",
-  ki: "KI BREACHED", issuePending: "ISSUE 待更新"
+  earlyCall: "已提早贖回 EARLY CALL",
+  expiring: "30 日內到期 EXPIRING SOON",
+  expired: "已到期 EXPIRED",
+  delivered: "已到期・接貨 DELIVERED",
+  nearCall: "有機會 Call NEAR CALL",
+  nearDelivery: "有機會接貨 NEAR DELIVERY",
+  issuePending: "ISSUE 待更新"
 };
-var ALERT_ORDER = ["earlyCall", "expiring", "overdue", "executed", "settledDelivered", "nearCall", "near", "ki", "issuePending"];
+var ALERT_TILE_LABELS = {
+  earlyCall: ["已提早贖回", "EARLY CALL"],
+  expiring: ["30 日內到期", "EXPIRING SOON"],
+  expired: ["已到期", "EXPIRED"],
+  delivered: ["已到期・接貨", "DELIVERED"],
+  nearCall: ["有機會 Call", "NEAR CALL"],
+  nearDelivery: ["有機會接貨", "NEAR DELIVERY"],
+  issuePending: ["ISSUE 待更新", "資料未齊"]
+};
+var ALERT_ORDER = ["earlyCall", "expiring", "expired", "delivered", "nearCall", "nearDelivery", "issuePending"];
+/* 舊分類「已跟進」剔選遷移：OVERDUE 改名 EXPIRED；
+   EXECUTED／已結算・已接貨合併做 DELIVERED；
+   NEAR BARRIER／KI BREACHED 合併做 NEAR DELIVERY。
+   舊剔一律搬去新類別，剔咗嘅項目唔會因為改名／合併重新彈出。 */
+var LEGACY_ALERT_KEYS = {
+  overdue: "expired",
+  executed: "delivered", settledDelivered: "delivered",
+  near: "nearDelivery", ki: "nearDelivery"
+};
 function buildAlerts(list, today) {
   var alerts = [];
   list.forEach(function (t) {
     var life = lifecycleOf(t, today);
     if (life.stage === "settled") {
-      /* 已結算・已接貨都要跟進（例如確認股數／odd lot 現金入帳）：
-         獨立類別，之前剔咗其他提醒（EXECUTED／OVERDUE 等）唔影響
-         呢類照樣顯示；剔「已跟進」先消失，卡上格仔同步。 */
+      /* 已結算・已接貨歸入「已到期・接貨 DELIVERED」（例如確認
+         股數／odd lot 現金入帳）；剔「已跟進」先消失，卡上格仔同步。 */
       var delivered = deliveredEntryOf(t, today);
       if (delivered) alerts.push({
-        id: t.id, type: "settledDelivered", label: "已結算・已接貨", cls: "b-red",
+        id: t.id, type: "delivered", label: ALERT_TYPE_LABELS.delivered, cls: "b-red",
         message: life.reason + " — 請跟進接貨股數同 odd lot 現金入帳"
       });
       return;
     }
     var pendingIssue = t.basket.filter(function (u) { return posPrice(u.initialPrice) == null; });
     if (pendingIssue.length > 0) alerts.push({
-      id: t.id, type: "issuePending", label: "ISSUE 待更新", cls: "b-gold",
+      id: t.id, type: "issuePending", label: ALERT_TYPE_LABELS.issuePending, cls: "b-gold",
       message: pendingIssue.map(function (u) { return u.code; }).join("、") + " 嘅期初價待更新：自動更新收市價嗰陣會用 Trade Date " + t.tradeDate + " 嘅收市價補回（假期用之前最近交易日）；補回之前 KO／接貨價會顯示待更新。"
     });
     if (life.stage === "earlyCall") alerts.push({
-      id: t.id, type: "earlyCall", label: "EARLY CALL", cls: "b-gold2",
+      id: t.id, type: "earlyCall", label: ALERT_TYPE_LABELS.earlyCall, cls: "b-gold2",
       message: life.reason + " — 請跟進提早贖回同結算安排"
     });
     if (life.stage === "executed") alerts.push({
-      id: t.id, type: "executed", label: "EXECUTED", cls: "b-red",
+      id: t.id, type: "delivered", label: ALERT_TYPE_LABELS.delivered, cls: "b-red",
       message: life.reason + " — 請跟進接貨安排（接貨冇佣金）"
     });
     if (life.stage === "matured") alerts.push({
-      id: t.id, type: "overdue", label: "OVERDUE", cls: "b-red",
-      message: "已過到期日（" + (t.maturityDate || "—") + "）仍未結算，請跟進"
+      id: t.id, type: "expired", label: ALERT_TYPE_LABELS.expired, cls: "b-red",
+      message: "已到期（" + (t.maturityDate || "—") + "）仍未結算，請跟進結算"
     });
     else if (life.stage !== "earlyCall" && life.stage !== "executed" && t.maturityDate) {
       var d = daysBetweenISO(today, t.maturityDate);
       if (d >= 0 && d <= 30) alerts.push({
-        id: t.id, type: "expiring", label: "EXPIRING SOON", cls: "b-gold",
+        id: t.id, type: "expiring", label: ALERT_TYPE_LABELS.expiring, cls: "b-gold",
         message: d === 0 ? "今日到期（" + t.maturityDate + "），請跟進" : d + " 日後到期（" + t.maturityDate + "，30 日內），請預先跟進"
       });
     }
     if (life.stage === "nearCall") alerts.push({
-      id: t.id, type: "nearCall", label: "NEAR CALL", cls: "b-gold",
-      message: life.reason + "，請留意提早贖回機會"
+      id: t.id, type: "nearCall", label: ALERT_TYPE_LABELS.nearCall, cls: "b-gold",
+      message: life.reason + "，有機會提早贖回，請留意"
     });
     if (life.stage === "earlyCall" || life.stage === "executed" || life.stage === "matured") return;
     var worst = worstEntryOf(t);
     if (t.kiType !== "None" && t.kiLevel != null && worst) {
       var distance = worst.perf - t.kiLevel;
+      /* 已跌穿 KI 同接近 KI（5pp 內）同歸「有機會接貨 NEAR DELIVERY」，
+         訊息同顏色照分輕重：跌穿紅色、接近金色。 */
       if (distance <= 0) alerts.push({
-        id: t.id, type: "ki", label: "KI BREACHED", cls: "b-red",
-        message: "Worst Performer " + worst.entry.code + " 現價為期初 " + fmtRate(worst.perf) + "，已跌穿 KI " + fmtRate(t.kiLevel)
+        id: t.id, type: "nearDelivery", label: ALERT_TYPE_LABELS.nearDelivery, cls: "b-red",
+        message: "Worst Performer " + worst.entry.code + " 現價為期初 " + fmtRate(worst.perf) + "，已跌穿 KI " + fmtRate(t.kiLevel) + "，有機會接貨，請留意"
       });
       else if (distance <= 5) alerts.push({
-        id: t.id, type: "near", label: "NEAR BARRIER", cls: "b-gold",
-        message: "Worst Performer " + worst.entry.code + " 現價為期初 " + fmtRate(worst.perf) + "，距 KI " + fmtRate(t.kiLevel) + " 只差 " + distance.toFixed(2) + "pp（5% 以內）"
+        id: t.id, type: "nearDelivery", label: ALERT_TYPE_LABELS.nearDelivery, cls: "b-gold",
+        message: "Worst Performer " + worst.entry.code + " 現價為期初 " + fmtRate(worst.perf) + "，距 KI " + fmtRate(t.kiLevel) + " 只差 " + distance.toFixed(2) + "pp（5% 以內），有機會接貨，請留意"
       });
     }
   });
@@ -1781,17 +1812,40 @@ function buildAlerts(list, today) {
 /* 「已跟進」剔選：存喺記錄本身 t.followedUp = { 提醒類別: 剔選日期 }，
    跟記錄＋類別綁定，經裝置儲存保留，JSON 備份亦一齊走。
    剔咗嘅類別唔再入提醒清單同格仔計數，移去「已跟進」區；
-   同一記錄之後出現新類別提醒（例如 NEAR CALL 之後變 EARLY CALL、
-   30 日內到期之後變 OVERDUE）唔受舊剔影響，照樣顯示。
-   取消剔選即回復提醒。 */
+   同一記錄之後出現新類別提醒（例如有機會 Call 之後變已提早贖回、
+   30 日內到期之後變已到期）唔受舊剔影響，照樣顯示。
+   取消剔選即回復提醒。
+   分類改名／合併（見 LEGACY_ALERT_KEYS）嗰陣舊剔搬去新類別：
+   合併前兩邊都剔過就用較遲嗰日做已跟進日期；淨係剔過其中一邊，
+   合併後嗰類都當已跟進，唔會重新彈出。 */
 function sanitizeFollowedUp(raw) {
   var out = {};
   if (raw && typeof raw === "object" && !Array.isArray(raw)) {
-    ALERT_ORDER.forEach(function (k) {
-      if (typeof raw[k] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw[k])) out[k] = raw[k];
+    Object.keys(raw).forEach(function (k) {
+      var nk = LEGACY_ALERT_KEYS[k] || k;
+      var v = raw[k];
+      if (ALERT_ORDER.indexOf(nk) < 0) return;
+      if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return;
+      if (!out[nk] || v > out[nk]) out[nk] = v;
     });
   }
   return out;
+}
+/* 解鎖載入嘅記錄係原封讀入，唔經 sanitizeFollowedUp，所以渲染前
+   先將全部記錄嘅舊分類剔選遷移一次（有改動先寫返本機加密儲存），
+   匯入舊備份亦一樣，唔好等到編輯記錄先遷移，期間剔咗嘅會彈返出嚟。 */
+function migrateAllFollowedUp() {
+  var changed = false;
+  trades.forEach(function (t) {
+    if (!t || typeof t !== "object") return;
+    if (t.followedUp == null) return;
+    var migrated = sanitizeFollowedUp(t.followedUp);
+    if (JSON.stringify(migrated) !== JSON.stringify(t.followedUp)) {
+      t.followedUp = migrated;
+      changed = true;
+    }
+  });
+  return changed;
 }
 function followedUpDateOf(t, type) {
   return t && t.followedUp && typeof t.followedUp === "object" ? t.followedUp[type] || null : null;
@@ -1839,6 +1893,7 @@ function closeModal() {
 /* ================= rendering ================= */
 function render() {
   sanitizeAllTradePrices();
+  if (migrateAllFollowedUp() && vault.unlocked) persistQuiet();
   var today = todayISO();
   renderStrip(today);
   var split = splitAlerts(buildAlerts(trades, today));
@@ -1881,9 +1936,12 @@ function renderTiles(alerts) {
     var hot = counts[k] > 0 ? " hot" : "";
     var sel = ui.alertFilter === k ? " sel" : "";
     return '<button class="tile' + hot + sel + '" data-action="tile" data-type="' + k +
-      '" aria-pressed="' + (ui.alertFilter === k ? "true" : "false") + '">' +
+      '" aria-label="' + esc(ALERT_TYPE_LABELS[k]) + "，" + counts[k] + ' 筆" aria-pressed="' +
+      (ui.alertFilter === k ? "true" : "false") + '">' +
       (ui.alertFilter === k ? '<span class="tile-check" aria-hidden="true">✓</span>' : "") +
-      "<b class='num'>" + counts[k] + "</b><span>" + ALERT_TYPE_LABELS[k] + "</span></button>";
+      "<b class='num'>" + counts[k] + "</b>" +
+      '<span class="tile-zh">' + esc(ALERT_TILE_LABELS[k][0]) + "</span>" +
+      '<span class="tile-en">' + esc(ALERT_TILE_LABELS[k][1]) + "</span></button>";
   }).join("");
   var banner = document.getElementById("alertBanner");
   if (ui.alertFilter) {
