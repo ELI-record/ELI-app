@@ -101,7 +101,7 @@
           --on-gold: #10243e;
         }
       }
-      /* ---------- themes（跟系統 = 上面 light/dark；其餘強制配色）---------- */
+      /* ---------- themes（跟隨系統 = 上面 light/dark；其餘強制配色）---------- */
       :root[data-theme="navy"] { color-scheme: dark;
         --bg:#0b1522; --surface:#152238; --surface2:#1b2c47; --text:#eef2f7;
         --dim:#93a3b8; --border:#263650; --accent:#d9b45c; --on-accent:#10243e;
@@ -580,10 +580,10 @@
       <p class="dim small" style="margin:0">FCN / PBE 客戶交易記錄 · 發行商 BNP、GS、UBS、HSBC</p>
 
       <div class="embed-note" id="embedNote" role="alert">
-        <b>注意：你而家喺 Muse 入面開緊嵌入版。</b><br>
-        喺呢度撳 Safari 嘅「加入主畫面」，iPhone 會加咗 <b>Muse</b>（灰色 M 圖示、網址 muse.ai），唔係 ELI 記錄——加咗都開唔返呢頁。
-        要加入主畫面，請先撳下面個掣，用完整頁面開返 ELI 記錄，再喺嗰度「加入主畫面」；嗰陣確認畫面應該顯示深藍色「ELI」圖示同名稱「ELI 記錄」。
-        <br><a class="btn goldbtn" href="." target="_top">用完整頁面開啟 ELI 記錄</a>
+        <b>注意：你現時正在 Muse 內開啟嵌入版。</b><br>
+        在此按 Safari 的「加入主畫面」，iPhone 會加入 <b>Muse</b>（灰色 M 圖示、網址 muse.ai），而非 ELI 記錄——即使加入，亦無法開啟本頁。
+        如要加入主畫面，請先按下方按鈕，以完整頁面開啟 ELI 記錄，再在該頁「加入主畫面」；屆時確認畫面應顯示深藍色「ELI」圖示及名稱「ELI 記錄」。
+        <br><a class="btn goldbtn" href="." target="_top">以完整頁面開啟 ELI 記錄</a>
       </div>
 
       <div class="summary" id="strip" aria-label="總數"></div>
@@ -592,18 +592,18 @@
         <div class="price-head">
           <h2>收市價自動更新</h2>
           <label class="switchline"><input type="checkbox" id="autoPriceToggle" checked />
-            開 app 時自動更新</label>
+            開啟時自動更新</label>
         </div>
-        <p class="small dim" id="priceStatus">開 app 時會自動拉取港股／美股最新已收市價格，並補返缺失／0 嘅期初價（Trade Date 收市價）。</p>
+        <p class="small dim" id="priceStatus">開啟時會自動取得港股／美股最新已收市價格，並補回缺失／0 的期初價（Trade Date 收市價）。</p>
         <div class="fileline">
           <button class="btn goldbtn sm" data-action="auto-price-now">即時更新收市價</button>
-          <span class="small dim">只採用已收市價格判定 KO／接貨，盤中唔會用未收市價；更新時只傳送股票代號，唔會傳送客戶資料。</span>
+          <span class="small dim">只採用已收市價格判定 KO／接貨，盤中不會使用未收市價格；更新時只傳送股票代號，不會傳送客戶資料。</span>
         </div>
       </section>
 
       <section class="panel" aria-label="提醒">
         <h2>提醒 / 需要跟進</h2>
-        <p class="small dim" style="margin:-4px 0 10px">跟進完剔「已跟進」（呢度逐項剔，或者喺下面張 ELI 卡頭一次過剔晒），嗰項會由清單同上面計數消失，移去下面「已跟進」區；同一產品之後出現新類別提醒，會照樣顯示。</p>
+        <p class="small dim" style="margin:-4px 0 10px">跟進完成後勾選「已跟進」（可在此逐項勾選，或在下方 ELI 卡片頂部一次勾選全部），該項目會從清單及上方計數中消失，移至下方「已跟進」區；同一產品其後出現新類別提醒，仍會顯示。</p>
         <div class="tiles" id="tiles"></div>
         <div class="banner" id="alertBanner">
           <span id="alertBannerText"></span>
@@ -633,15 +633,15 @@
       <section class="panel" id="backup" aria-label="備份">
         <h2>備份 / 匯入</h2>
         <p class="small dim" style="margin-top:0">
-          換電話或者清瀏覽器資料之前，記得先匯出 JSON 備份，存入你自己嘅 Google Drive；
-          之後喺新裝置匯入返同一個檔案就得。每位 RM 只匯入自己嘅備份，客戶資料就唔會撈亂。
-          本機記錄已用你嘅 app 密碼加密儲存；匯出備份嗰陣亦可自定備份密碼加密
-          （可以同 app 密碼唔同），唔記得備份密碼就開唔返嗰份備份。
+          更換電話或清除瀏覽器資料之前，切記先匯出 JSON 備份，存入你自己的 Google Drive；
+          其後在新裝置匯入同一檔案即可。每位 RM 只匯入自己的備份，客戶資料便不會混淆。
+          本機記錄已以你的 App 密碼加密儲存；匯出備份時亦可自訂備份密碼加密
+          （可與 App 密碼不同），如忘記備份密碼，將無法開啟該備份。
         </p>
         <p id="storageWarn" class="small" style="display:none;color:var(--down);margin:0 0 10px">
-          注意：呢個瀏覽器環境用唔到裝置儲存（例如分享頁嵌入框或者私密瀏覽模式），
-          記錄只會暫存到你閂咗呢頁為止。用完請即刻匯出 JSON 備份；
-          要長期保存，請用完整頁面開返（見頁頂提示），或者加到主畫面之後再開嚟用。
+          注意：此瀏覽器環境無法使用裝置儲存（例如分享頁嵌入框或私密瀏覽模式），
+          記錄只會暫存至你關閉本頁為止。使用完畢請立即匯出 JSON 備份；
+          如要長期保存，請以完整頁面重新開啟（見頁頂提示），或加入主畫面後再開啟使用。
         </p>
         <h3>匯出</h3>
         <div class="fileline">
@@ -649,50 +649,50 @@
           <button class="btn" data-action="export-json-copy">複製 JSON 備份文字（可加密）</button>
           <button class="btn" data-action="export-csv">匯出 CSV（可加密／Excel 格式）</button>
         </div>
-        <p class="small dim">匯出嗰陣填備份密碼就會出加密檔，匯入要入返密碼；留空就出明文（CSV 明文先可以直接用 Excel 開）。如果撳「匯出」冇下載到檔案（有啲瀏覽器會封鎖嵌入頁下載），改用「複製 JSON 備份文字」，貼去任何文件存成 .json 就得。舊版明文 JSON／CSV 備份仍然匯入到。</p>
+        <p class="small dim">匯出時填寫備份密碼便會產生加密檔案，匯入時須重新輸入密碼；留空則產生明文（CSV 明文才可直接以 Excel 開啟）。如按「匯出」後未有檔案下載（部分瀏覽器會封鎖嵌入頁下載），請改用「複製 JSON 備份文字」，貼上至任何文件並存為 .json 即可。舊版明文 JSON／CSV 備份仍可匯入。</p>
         <h3 style="margin-top:16px">匯入</h3>
         <div class="fileline">
-          <label class="f" style="flex:1 1 240px"><span>JSON 備份檔（.json）</span>
-            <input type="file" id="jsonFile" aria-label="JSON 備份檔" accept=".json,application/json,.elicrypt" /></label>
+          <label class="f" style="flex:1 1 240px"><span>JSON 備份檔案（.json）</span>
+            <input type="file" id="jsonFile" aria-label="JSON 備份檔案" accept=".json,application/json,.elicrypt" /></label>
           <button class="btn" data-action="import-json">匯入 JSON</button>
         </div>
         <div class="fileline">
-          <label class="f" style="flex:1 1 240px"><span>或者貼上 JSON 備份文字（揀檔案讀唔到嗰陣用呢個）</span>
-            <textarea id="pasteJson" rows="4" placeholder="將成份 JSON 備份文字貼嚟呢度"></textarea></label>
+          <label class="f" style="flex:1 1 240px"><span>或貼上 JSON 備份文字（選擇檔案後無法讀取時使用此方式）</span>
+            <textarea id="pasteJson" rows="4" placeholder="將整份 JSON 備份文字貼上至此"></textarea></label>
         </div>
         <div class="fileline">
-          <button class="btn" data-action="import-json-paste">用貼上嘅文字匯入</button>
+          <button class="btn" data-action="import-json-paste">以貼上的文字匯入</button>
         </div>
-        <p class="small dim">貼士：檔案如果存喺 iCloud 而未下載落部機，瀏覽器會讀唔到；先喺「檔案」app 撳住個檔下載落嚟，或者改用貼上文字匯入。</p>
+        <p class="small dim">提示：檔案如存放在 iCloud 而尚未下載至裝置，瀏覽器將無法讀取；請先在「檔案」App 長按該檔案下載，或改用貼上文字匯入。</p>
         <div class="fileline">
-          <label class="f" style="flex:1 1 240px"><span>Excel「ELI data」CSV 或加密 CSV 檔（.csv／.json）</span>
+          <label class="f" style="flex:1 1 240px"><span>Excel「ELI data」CSV 或加密 CSV 檔案（.csv／.json）</span>
             <input type="file" id="csvFile" aria-label="Excel ELI data CSV 檔案" accept=".csv,text/csv,.json,application/json,.elicrypt" /></label>
           <button class="btn" data-action="preview-csv">預覽 CSV 匯入</button>
         </div>
-        <p class="small dim">CSV 匯入會先出預覽（新增／更新／問題逐行列明，金額缺失會自動補或標示待補），確認之後先會寫入。日期欄接受 Excel 嘅地區格式（YYYY-MM-DD、YYYY/MM/DD、DD/MM/YYYY 都得），唔使喺 Excel 改格式。</p>
+        <p class="small dim">CSV 匯入會先顯示預覽（新增／更新／問題逐行列明，金額缺失會自動補上或標示待補），確認後才會寫入。日期欄接受 Excel 的地區格式（YYYY-MM-DD、YYYY/MM/DD、DD/MM/YYYY 均可），無須在 Excel 更改格式。</p>
         <div class="fileline" style="margin-top:14px">
-          <button class="btn goldbtn" data-action="open-tutorial">點樣加入主畫面？（iPhone）</button>
+          <button class="btn goldbtn" data-action="open-tutorial">如何加入主畫面？（iPhone）</button>
         </div>
       </section>
 
       <section class="panel" id="security" aria-label="安全設定">
         <h2>安全設定</h2>
-        <p class="small dim" style="margin-top:0">記錄喺本機以 app 密碼加密儲存，每次開 app 要入密碼，或者用已開啟嘅 Face ID／Touch ID 解鎖；去背景超過 5 分鐘返嚟亦要重新解鎖。密碼仍然係主鑰同後備：唔記得密碼就救唔返本機記錄（只可以清除重來，或者匯入之前嘅備份），請記好密碼並定期匯出加密備份。</p>
+        <p class="small dim" style="margin-top:0">記錄在本機以 App 密碼加密儲存，每次開啟 App 須輸入密碼，或使用已開啟的 Face ID／Touch ID 解鎖；轉至背景超過 5 分鐘後返回，亦須重新解鎖。密碼仍是主鑰及後備：如忘記密碼，將無法挽回本機記錄（只可清除後重新開始，或匯入先前的備份），請妥善記住密碼並定期匯出加密備份。</p>
         <div class="fileline">
           <button class="btn" data-action="change-password">更改密碼／密碼提示</button>
           <button class="btn" data-action="lock-now">立即鎖定</button>
         </div>
         <h3 style="margin-top:16px">Face ID／Touch ID 解鎖</h3>
-        <p class="small dim" id="bioStatus" style="margin-top:0">檢查緊呢部裝置係咪支援生物認證解鎖…</p>
+        <p class="small dim" id="bioStatus" style="margin-top:0">正在檢查此裝置是否支援生物認證解鎖…</p>
         <div class="fileline">
           <button class="btn goldbtn" id="bioEnableBtn" data-action="bio-enable">開啟 Face ID／Touch ID 解鎖</button>
           <button class="btn" id="bioDisableBtn" data-action="bio-disable" style="display:none">關閉生物認證解鎖</button>
         </div>
-        <p class="small dim">開啟嗰陣要入一次 app 密碼確認，之後鎖定畫面可以用 Face ID／Touch ID 解鎖；取消或者認證失敗，隨時入返密碼。生物認證憑證綁定你開啟嗰個網址，換裝置或者換網址（例如由 Muse 嵌入版轉去主畫面 app）要喺嗰邊重新開啟。如果裝置或瀏覽器唔支援安全嘅 WebAuthn PRF 金鑰包裝，app 唔會降低保安硬開，會維持密碼解鎖並清楚話你知。</p>
+        <p class="small dim">開啟時須輸入一次 App 密碼確認，其後鎖定畫面可使用 Face ID／Touch ID 解鎖；如取消或認證失敗，可隨時改為輸入密碼。生物認證憑證綁定你開啟時的網址，更換裝置或網址（例如由 Muse 嵌入版轉至主畫面 App）須在該處重新開啟。如裝置或瀏覽器不支援安全的 WebAuthn PRF 金鑰包裝，App 不會降低保安強行開啟，會維持密碼解鎖並明確告知你。</p>
       </section>
 
       <footer class="page-foot">
-        <p>「ELI 記錄」係幫大家記錄同跟進 ELI 交易嘅小工具。保障客人私隱：所有資料只儲存喺你自己嘅電話／電腦，唔會上傳去任何伺服器。轉電話或換裝置之前，記得先匯出備份，再喺新裝置匯入。</p>
+        <p>「ELI 記錄」是協助大家記錄及跟進 ELI 交易的小工具。保障客戶私隱：所有資料只儲存於你自己的電話／電腦，不會上傳至任何伺服器。更換電話或裝置之前，切記先匯出備份，再在新裝置匯入。</p>
         <span>by Norris</span>
         <button type="button" class="foot-feedback" data-action="feedback" style="background:none;border:none;font:inherit;cursor:pointer">意見／Bug 收集箱</button>
       </footer>
@@ -769,7 +769,7 @@ function b64ToBytes(b64) {
 }
 function cryptoSubtle() {
   if (!window.crypto || !crypto.subtle)
-    throw new Error("呢個瀏覽器唔支援 WebCrypto 加密，請用最新 Safari／Chrome 以完整頁面開啟。");
+    throw new Error("此瀏覽器不支援 WebCrypto 加密，請使用最新 Safari／Chrome 以完整頁面開啟。");
   return crypto.subtle;
 }
 function deriveKey(password, saltBytes, iterations) {
@@ -928,11 +928,11 @@ function persistInternal(quiet) {
       }
       writeRawStorage(JSON.stringify(envelope));
       if (!storageOK && !quiet)
-        toast("呢個瀏覽器環境用唔到裝置儲存，記錄只會暫存到你閂頁為止，請即刻匯出加密 JSON 備份。", true);
+        toast("此瀏覽器環境無法使用裝置儲存，記錄只會暫存至你關閉本頁為止，請立即匯出加密 JSON 備份。", true);
       return true;
     });
   }).catch(function (e) {
-    toast("加密儲存失敗（" + errText(e) + "），請即刻匯出 JSON 備份。", true);
+    toast("加密儲存失敗（" + errText(e) + "），請立即匯出 JSON 備份。", true);
     return false;
   });
   return vault.writeQueue;
@@ -1223,8 +1223,8 @@ function hasKoHitOf(t, u) {
 /* 自動填入嘅 Issue price 來源日期應該係 Trade Date 當日或之前最近
    交易日（14 日內）。Trade Date 改咗（之前打錯）之後來源日期對唔上，
    即係期初價係用舊 Trade Date 填嘅，要清走重新拉新 Trade Date
-   收市價補回，KO／接貨價同首次到 KO 日期跟住重新掃描。
-   人手輸入嘅期初價冇來源日期／auto 標記，唔會俾呢度覆蓋。 */
+   收市價補回，KO／接貨價同首次觸及 KO 日期跟住重新掃描。
+   手動輸入嘅期初價冇來源日期／auto 標記，唔會俾呢度覆蓋。 */
 function initialPriceMismatched(t, u) {
   if (!(u.initialPriceAuto || u.initialPriceDate) ||
       posPrice(u.initialPrice) == null || !u.initialPriceDate) return false;
@@ -1298,19 +1298,19 @@ function koEvaluation(t, today) {
   var base = { barrier: barrier, worst: worst, triggered: false, triggerDate: null };
   function done(extra) { var r = { barrier: barrier, worst: worst, triggered: false, triggerDate: null, reason: "" }; for (var k in extra) r[k] = extra[k]; return r; }
   if (t.product === "PBE") {
-    if (barrier == null) return done({ reason: "PBE 無 Call Barrier（到期結算，睇 Coupon Barrier 同接貨價）" });
+    if (barrier == null) return done({ reason: "PBE 無 Call Barrier（到期結算，參閱 Coupon Barrier 及接貨價）" });
     var perfsB = t.basket.map(perfOf);
-    if (perfsB.some(function (p) { return p == null; })) return done({ reason: "未有齊所有標的收市價，未能判定" });
+    if (perfsB.some(function (p) { return p == null; })) return done({ reason: "尚未齊備所有標的收市價，未能判定" });
     if (perfsB.every(function (p) { return p >= barrier; })) {
       var lcdB = t.basket.reduce(function (m, u) { return u.closeDate && (m === null || u.closeDate > m) ? u.closeDate : m; }, null);
       return done({ triggered: true, triggerDate: lcdB, reason: "已觸發提早贖回：全部標的 ≥ Call Barrier " + fmtRate(barrier) });
     }
-    return done({ reason: "未觸發：Worst Performer " + (worst ? fmtRate(worst.perf) : "—") + " 低過 Call Barrier " + fmtRate(barrier) });
+    return done({ reason: "未觸發：Worst Performer " + (worst ? fmtRate(worst.perf) : "—") + " 低於 Call Barrier " + fmtRate(barrier) });
   }
   if (barrier == null) return done({ reason: "未設定 KO 障礙" });
   if (!t.callCommencementDate) return done({ reason: "未設定 Call Commencement，未能判定 KO 觸發" });
   if (today < t.callCommencementDate)
-    return done({ reason: "Call Commencement（" + t.callCommencementDate + "）之後先可觸發 KO" });
+    return done({ reason: "Call Commencement（" + t.callCommencementDate + "）之後才可觸發 KO" });
   var latestCloseDate = t.basket.reduce(function (m, u) { return u.closeDate && (m === null || u.closeDate > m) ? u.closeDate : m; }, null);
   if (t.koType === "Memory Daily") {
     /* 以全段歷史首次到 KO 日為準（firstKoHitDateOf），全部 memorised
@@ -1322,14 +1322,14 @@ function koEvaluation(t, today) {
       return !hitDates[i] && !(u.koHit && !u.koHitDate);
     });
     if (pending.length > 0)
-      return done({ reason: "Memory Daily：仲有 " + pending.map(function (u) { return u.code; }).join("、") + " 未曾到過 KO 障礙 " + fmtRate(barrier) });
+      return done({ reason: "Memory Daily：尚有 " + pending.map(function (u) { return u.code; }).join("、") + " 未曾觸及 KO 障礙 " + fmtRate(barrier) });
     var td = hitDates.reduce(function (m, d) { return d && (m === null || d > m) ? d : m; }, null);
     if (td && td < t.callCommencementDate)
-      return done({ reason: "Memory Daily：到 KO 嘅日子（" + td + "）早過 Call Commencement（" +
-        t.callCommencementDate + "），第一個觀察期未完之前唔會 Call，唔算提早贖回" });
+      return done({ reason: "Memory Daily：觸及 KO 的日子（" + td + "）早於 Call Commencement（" +
+        t.callCommencementDate + "），第一個觀察期完結之前不會 Call，不屬提早贖回" });
     if (td && t.maturityDate && td >= t.maturityDate)
-      return done({ reason: "Memory Daily：全部到 KO 嘅日子（" + td + "）唔早過 Expiry Date，唔算提早贖回" });
-    return done({ triggered: true, triggerDate: td, reason: "已觸發提早贖回（Memory Daily）：每隻標的都曾經到過 KO 障礙 " + fmtRate(barrier) });
+      return done({ reason: "Memory Daily：全部觸及 KO 的日子（" + td + "）不早於 Expiry Date，不屬提早贖回" });
+    return done({ triggered: true, triggerDate: td, reason: "已觸發提早贖回（Memory Daily）：每隻標的均曾觸及 KO 障礙 " + fmtRate(barrier) });
   }
   if (t.koType === "Daily") {
     var dailyTd = dailyKoTriggerDateOf(t);
@@ -1337,19 +1337,19 @@ function koEvaluation(t, today) {
       return done({ triggered: true, triggerDate: dailyTd, reason: "已觸發提早贖回（Daily）：全部標的同日收市價 ≥ KO 障礙 " + fmtRate(barrier) });
   }
   var perfs = t.basket.map(perfOf);
-  if (perfs.some(function (p) { return p == null; })) return done({ reason: "未有齊所有標的收市價，未能判定 KO 觸發" });
+  if (perfs.some(function (p) { return p == null; })) return done({ reason: "尚未齊備所有標的收市價，未能判定 KO 觸發" });
   if (t.koType === "Period End") {
     if (!t.maturityDate || today < t.maturityDate)
-      return done({ reason: "Period End：只喺期末觀察日（" + (t.maturityDate || "未設定到期日") + "）檢查 KO" });
+      return done({ reason: "Period End：只在期末觀察日（" + (t.maturityDate || "未設定到期日") + "）檢查 KO" });
     if (!perfs.every(function (p) { return p >= barrier; }))
-      return done({ reason: "Period End 觀察日未觸發 KO：Worst Performer " + (worst ? fmtRate(worst.perf) : "—") + " 低過 KO 障礙 " + fmtRate(barrier) });
+      return done({ reason: "Period End 觀察日未觸發 KO：Worst Performer " + (worst ? fmtRate(worst.perf) : "—") + " 低於 KO 障礙 " + fmtRate(barrier) });
     return done({ triggered: true, triggerDate: latestCloseDate, reason: "已觸發提早贖回（Period End）：期末觀察日全部標的 ≥ KO 障礙 " + fmtRate(barrier) });
   }
   if (!perfs.every(function (p) { return p >= barrier; }))
-    return done({ reason: "未觸發 KO（Daily）：Worst Performer " + (worst ? fmtRate(worst.perf) : "—") + " 低過 KO 障礙 " + fmtRate(barrier) });
+    return done({ reason: "未觸發 KO（Daily）：Worst Performer " + (worst ? fmtRate(worst.perf) : "—") + " 低於 KO 障礙 " + fmtRate(barrier) });
   if (latestCloseDate && latestCloseDate < t.callCommencementDate)
-    return done({ reason: "最新收市日（" + latestCloseDate + "）早過 Call Commencement（" +
-      t.callCommencementDate + "），第一個觀察期未完之前唔會 Call" });
+    return done({ reason: "最新收市日（" + latestCloseDate + "）早於 Call Commencement（" +
+      t.callCommencementDate + "），第一個觀察期完結之前不會 Call" });
   return done({ triggered: true, triggerDate: latestCloseDate, reason: "已觸發提早贖回（Daily）：全部標的同日收市價 ≥ KO 障礙 " + fmtRate(barrier) });
 }
 
@@ -1382,7 +1382,7 @@ var LIFECYCLE_META = {
   settled: { label: "已結算", cls: "b-dim" },
   executed: { label: "已接貨 (Executed)", cls: "b-red" }
 };
-/* 已結算收貨判定：跟返現有到期判定（到期收市價低過接貨價 Strike，
+/* 已結算收貨判定：跟返現有到期判定（到期收市價低於接貨價 Strike，
    有 KI 嘅要同時到／跌穿 KI 水平），交收表現最差嗰隻（Worst Performer）。
    提早贖回（事件記錄 status ko／KO 已觸發）同現金到期結算唔算收貨；
    人手記錄 status「已接貨」就以記錄為準（例如 AKI 期間曾經 KI、
@@ -1442,7 +1442,7 @@ function stockCcyOf(entry) { return entry.market === "US" ? "USD" : "HKD"; }
 function deliveryFxForDate(t) { return t.maturityDate || t.settlementDate || null; }
 /* 舊版自動匯率（source "auto"，ECB 參考匯率）唔再接受：來源已改用
    東方財富市場日線收市，舊值要重新拉過，唔好繼續用偏離較大嘅 ECB 值。
-   人手輸入（manual）同新自動來源（auto-eastmoney／auto-ecb 後備）照用。 */
+   手動輸入（manual）同新自動來源（auto-eastmoney／auto-ecb 後備）照用。 */
 function deliveryFxOf(t, delivered) {
   var stockCcy = stockCcyOf(delivered.entry);
   var pair = t.currency + "/" + stockCcy;
@@ -1457,7 +1457,7 @@ function deliveryFxOf(t, delivered) {
   return null;
 }
 function deliveryFxSourceLabel(source) {
-  if (source === "manual") return "人手輸入";
+  if (source === "manual") return "手動輸入";
   if (source === "auto-eastmoney") return "自動，東方財富日線收市";
   if (source === "auto-ecb") return "自動，ECB 參考匯率（後備）";
   return "自動";
@@ -1544,7 +1544,7 @@ function lifecycleOf(t, today) {
     for (var i = 0; i < t.basket.length; i++) {
       var u = t.basket[i], strike = strikePriceOf(t, u);
       if (posPrice(u.closePrice) != null && strike != null && u.closePrice < strike)
-        return { stage: "executed", reason: "已接貨：到期時 " + u.code + " 收市 " + fmtPrice(u.closePrice) + " 低過接貨價 " + fmtPrice(strike) + "，客戶接貨" };
+        return { stage: "executed", reason: "已接貨：到期時 " + u.code + " 收市 " + fmtPrice(u.closePrice) + " 低於接貨價 " + fmtPrice(strike) + "，客戶接貨" };
     }
   }
   if (t.status === "ko") return { stage: "earlyCall", reason: "已提早贖回：記錄顯示已 KO / Early Call" };
@@ -1557,7 +1557,7 @@ function lifecycleOf(t, today) {
     for (var j = 0; j < t.basket.length; j++) {
       var u2 = t.basket[j], call = callPriceOf(t, u2);
       if (posPrice(u2.closePrice) != null && call != null && call > 0 && u2.closePrice >= call * 0.95)
-        return { stage: "nearCall", reason: "接近 Call：" + u2.code + " 最新價 " + fmtPrice(u2.closePrice) + " 已達 Call 價 " + fmtPrice(call) + " 嘅 95% 或以上" };
+        return { stage: "nearCall", reason: "接近 Call：" + u2.code + " 最新價 " + fmtPrice(u2.closePrice) + " 已達 Call 價 " + fmtPrice(call) + " 的 95% 或以上" };
     }
   }
   return { stage: "active", reason: t.issueDate ? "進行中：已於 " + t.issueDate + " 發行，未觸發 Call／到期／接貨" : "進行中：未觸發 Call／到期／接貨" };
@@ -1855,22 +1855,22 @@ function buildAlerts(list, today) {
       var delivered = deliveredEntryOf(t, today);
       if (delivered) alerts.push({
         id: t.id, type: "delivered", label: ALERT_TYPE_LABELS.delivered, cls: "b-red",
-        message: life.reason + " — 請跟進接貨股數同 odd lot 現金入帳"
+        message: life.reason + " — 請跟進接貨股數及 odd lot 現金入帳"
       });
       return;
     }
     var pendingIssue = t.basket.filter(function (u) { return posPrice(u.initialPrice) == null; });
     if (pendingIssue.length > 0) alerts.push({
       id: t.id, type: "issuePending", label: ALERT_TYPE_LABELS.issuePending, cls: "b-gold",
-      message: pendingIssue.map(function (u) { return u.code; }).join("、") + " 嘅期初價待更新：自動更新收市價嗰陣會用 Trade Date " + t.tradeDate + " 嘅收市價補回（假期用之前最近交易日）；補回之前 KO／接貨價會顯示待更新。"
+      message: pendingIssue.map(function (u) { return u.code; }).join("、") + " 的期初價待更新：自動更新收市價時會以 Trade Date " + t.tradeDate + " 的收市價補回（假期使用之前最近交易日）；補回之前 KO／接貨價會顯示待更新。"
     });
     if (life.stage === "earlyCall") alerts.push({
       id: t.id, type: "earlyCall", label: ALERT_TYPE_LABELS.earlyCall, cls: "b-gold2",
-      message: life.reason + " — 請跟進提早贖回同結算安排"
+      message: life.reason + " — 請跟進提早贖回及結算安排"
     });
     if (life.stage === "executed") alerts.push({
       id: t.id, type: "delivered", label: ALERT_TYPE_LABELS.delivered, cls: "b-red",
-      message: life.reason + " — 請跟進接貨安排（接貨冇佣金）"
+      message: life.reason + " — 請跟進接貨安排（接貨不設佣金）"
     });
     if (life.stage === "matured") alerts.push({
       id: t.id, type: "expired", label: ALERT_TYPE_LABELS.expired, cls: "b-red",
@@ -1895,11 +1895,11 @@ function buildAlerts(list, today) {
          訊息同顏色照分輕重：跌穿紅色、接近金色。 */
       if (distance <= 0) alerts.push({
         id: t.id, type: "nearDelivery", label: ALERT_TYPE_LABELS.nearDelivery, cls: "b-red",
-        message: "Worst Performer " + worst.entry.code + " 現價為期初 " + fmtRate(worst.perf) + "，已跌穿 KI " + fmtRate(t.kiLevel) + "，有機會接貨，請留意"
+        message: "Worst Performer " + worst.entry.code + " 現價為期初價的 " + fmtRate(worst.perf) + "，已跌穿 KI " + fmtRate(t.kiLevel) + "，有機會接貨，請留意"
       });
       else if (distance <= 5) alerts.push({
         id: t.id, type: "nearDelivery", label: ALERT_TYPE_LABELS.nearDelivery, cls: "b-gold",
-        message: "Worst Performer " + worst.entry.code + " 現價為期初 " + fmtRate(worst.perf) + "，距 KI " + fmtRate(t.kiLevel) + " 只差 " + distance.toFixed(2) + "pp（5% 以內），有機會接貨，請留意"
+        message: "Worst Performer " + worst.entry.code + " 現價為期初價的 " + fmtRate(worst.perf) + "，距 KI " + fmtRate(t.kiLevel) + " 只差 " + distance.toFixed(2) + "pp（5% 以內），有機會接貨，請留意"
       });
     }
   });
@@ -1961,7 +1961,7 @@ function splitAlerts(alerts) {
 var ui = { q: "", lifecycle: "all", alertFilter: null, showDone: false };
 var editingId = null;
 /* 到期匯率自動拉取狀態（今次開 app 內）：attempted 防止重複拉／無限 render，
-   fetching 俾張卡顯示「拉取緊」。人手改匯率會清走對應 attempted。 */
+   fetching 俾張卡顯示「拉取緊」。人手更改匯率會清走對應 attempted。 */
 var deliveryFxAttempted = {};
 var deliveryFxFetching = {};
 function deliveryFxKey(t, delivered) {
@@ -2021,7 +2021,7 @@ function renderStrip(today) {
     '<div><div class="active-label">進行中</div>' +
     '<div class="active-num num">' + active + " <span>筆</span></div></div>" +
     '<div class="totals"><div class="total-count">總筆數 <span class="num">' + trades.length + "</span></div>" +
-    (totals || '<div class="ccy-total" style="color:var(--dim);font-size:17px">未有進行中金額</div>') +
+    (totals || '<div class="ccy-total" style="color:var(--dim);font-size:17px">暫時沒有進行中金額</div>') +
     (pendingAmt > 0 ? '<div class="pending-note">待補金額 ' + pendingAmt + " 筆未計入總數</div>" : "") +
     "</div>";
 }
@@ -2045,7 +2045,7 @@ function renderTiles(alerts) {
     banner.classList.add("on");
     var n = alerts.filter(function (a) { return a.type === ui.alertFilter; }).length;
     document.getElementById("alertBannerText").textContent =
-      "而家睇緊：" + ALERT_TYPE_LABELS[ui.alertFilter] + "（" + n + " 筆）";
+      "現時顯示：" + ALERT_TYPE_LABELS[ui.alertFilter] + "（" + n + " 筆）";
   } else banner.classList.remove("on");
 }
 function alertItemHtml(a, isDone) {
@@ -2069,8 +2069,8 @@ function renderAlertList(openAlerts, doneAlerts) {
   var doneList = ui.alertFilter ? doneAlerts.filter(function (a) { return a.type === ui.alertFilter; }) : doneAlerts;
   if (list.length === 0) {
     box.innerHTML = '<p class="dim small" style="margin:10px 0 0">' +
-      (ui.alertFilter ? "呢個分類暫時冇需要跟進嘅產品。" : "暫時冇需要跟進嘅產品。") +
-      (doneList.length > 0 ? "（已跟進 " + doneList.length + " 項喺下面。）" : "") + "</p>";
+      (ui.alertFilter ? "此分類暫時沒有需要跟進的產品。" : "暫時沒有需要跟進的產品。") +
+      (doneList.length > 0 ? "（已跟進 " + doneList.length + " 項在下方。）" : "") + "</p>";
   } else {
     box.innerHTML = list.map(function (a) { return alertItemHtml(a, false); }).join("");
   }
@@ -2079,7 +2079,7 @@ function renderAlertList(openAlerts, doneAlerts) {
   doneWrap.innerHTML =
     '<button class="done-toggle" data-action="toggle-done" aria-expanded="' + (ui.showDone ? "true" : "false") + '">' +
     (ui.showDone ? "▾" : "▸") + " 已跟進（" + doneList.length + "）" +
-    '<span class="dim" style="font-weight:400"> — 取消剔選可回復提醒</span></button>' +
+    '<span class="dim" style="font-weight:400"> — 取消勾選可回復提醒</span></button>' +
     (ui.showDone ? doneList.map(function (a) { return alertItemHtml(a, true); }).join("") : "");
 }
 function renderChips(today) {
@@ -2094,7 +2094,7 @@ function renderChips(today) {
 }
 function renderCcy(today) {
   var box = document.getElementById("ccySummary");
-  if (trades.length === 0) { box.innerHTML = '<p class="dim small" style="margin:0">未有記錄。</p>'; return; }
+  if (trades.length === 0) { box.innerHTML = '<p class="dim small" style="margin:0">尚未有記錄。</p>'; return; }
   var byCcy = {};
   trades.forEach(function (t) {
     var st = excelStatusOf(t, today);
@@ -2126,12 +2126,12 @@ function filteredTrades(today) {
 function renderList(today) {
   var box = document.getElementById("tradeList");
   if (trades.length === 0) {
-    box.innerHTML = '<div class="card empty">暫時未有記錄。<br>撳「＋ 新增記錄」開始，或者喺下面備份區匯入你之前嘅備份檔。</div>';
+    box.innerHTML = '<div class="card empty">暫時沒有記錄。<br>按「＋ 新增記錄」開始，或在下方備份區匯入你先前的備份檔案。</div>';
     return;
   }
   var list = filteredTrades(today);
   if (list.length === 0) {
-    box.innerHTML = '<div class="card empty">冇符合條件嘅記錄。</div>';
+    box.innerHTML = '<div class="card empty">沒有符合條件的記錄。</div>';
     return;
   }
   box.innerHTML = list.map(function (t) { return tradeCard(t, today); }).join("");
@@ -2144,7 +2144,7 @@ function dateRow(label, iso, today, showDays) {
   var extra = "";
   if (showDays && today) {
     var d = daysBetweenISO(today, iso);
-    extra = d > 0 ? "（仲有 " + d + " 日）" : d === 0 ? "（今日）" : "（已過 " + (-d) + " 日）";
+    extra = d > 0 ? "（尚有 " + d + " 日）" : d === 0 ? "（今日）" : "（已過 " + (-d) + " 日）";
   }
   return "<div><span>" + label + "</span>" + iso + extra + "</div>";
 }
@@ -2171,9 +2171,9 @@ function tradeCard(t, today) {
     var partial = !allDone && cardDone.length > 0;
     var latestDone = cardDone.map(function (a) { return followedUpDateOf(t, a.type); }).sort().pop();
     var pillTitle = allDone
-      ? "已跟進（" + cardDone.map(function (a) { return a.label; }).join("、") + "）— 取消剔選可回復提醒"
-      : "剔咗之後，呢隻 ELI 嘅提醒（" + cardOpen.map(function (a) { return a.label; }).join("、") +
-        "）會由提醒清單同格仔計數消失";
+      ? "已跟進（" + cardDone.map(function (a) { return a.label; }).join("、") + "）— 取消勾選可回復提醒"
+      : "勾選後，此 ELI 的提醒（" + cardOpen.map(function (a) { return a.label; }).join("、") +
+        "）會從提醒清單及方格計數中消失";
     followPill = '<label class="card-follow' + (allDone ? " is-done" : "") + '" title="' + esc(pillTitle) + '">' +
       '<input type="checkbox" class="follow-card-box" data-id="' + t.id + '"' +
       (allDone ? " checked" : "") + (partial ? ' data-partial="1"' : "") +
@@ -2199,11 +2199,11 @@ function tradeCard(t, today) {
     var ds = deliverySharesOf(t, delivered);
     var actual = actualDeliveryOf(t, delivered);
     var actualBtn = '<button class="btn sm" data-action="edit-actual-delivery" data-id="' + t.id + '">' +
-      (actual ? "改實際接貨" : "輸入實際接貨") + "</button>";
-    /* 有實際數字就唔再俾改匯率掣：顯示以實際為準，匯率估算唔再出場 */
+      (actual ? "更改實際接貨" : "輸入實際接貨") + "</button>";
+    /* 有實際數字就唔再俾更改匯率掣：顯示以實際為準，匯率估算唔再出場 */
     var fxBtn = actual || (ds.fx && ds.fx.source === "same") ? ""
       : '<button class="btn sm" data-action="edit-delivery-fx" data-id="' + t.id + '">' +
-        (ds.pending === "fx" ? "輸入匯率" : "改匯率") + "</button>";
+        (ds.pending === "fx" ? "輸入匯率" : "更改匯率") + "</button>";
     var main = "已接貨：<b>" + esc(deliveredLabel(delivered)) + "</b>";
     var sub = "";
     if (actual) {
@@ -2212,43 +2212,43 @@ function tradeCard(t, today) {
           ? " · Odd lot 現金 <b class='num'>" + fmtMoney2Ccy(t.currency, actual.oddLot) + "</b>"
           : "") +
         "（實際，confirmation）";
-      sub = '<br><span class="sub">以 confirmation 實際數字為準，自動匯率更新唔會覆蓋' +
+      sub = '<br><span class="sub">以 confirmation 實際數字為準，自動匯率更新不會覆蓋' +
         (delivered.perf != null ? " · Worst Performer 收市/期初 " + fmtRate(delivered.perf) : "") +
         "</span>";
     } else if (ds.pending === "terms") {
-      sub = '<span class="sub">（未有齊本金／接貨價，計唔到估算股數；有 confirmation 可撳「輸入實際接貨」）</span>';
+      sub = '<span class="sub">（尚未齊備本金／接貨價，無法計算估算股數；如有 confirmation，可按「輸入實際接貨」）</span>';
     } else if (ds.pending === "fx") {
       var fxKey = deliveryFxKey(t, delivered);
       sub = '<span class="sub">（估算股數待到期匯率 ' + esc(ds.pair) +
-        (deliveryFxFetching[fxKey] ? "，拉取緊…"
-          : deliveryFxAttempted[fxKey] ? "，自動拉唔到，可人手輸入匯率，或者直接入實際接貨數字"
-          : "，到期日未到／未拉取，可人手輸入匯率，或者直接入實際接貨數字") + "）</span>";
+        (deliveryFxFetching[fxKey] ? "，正在取得…"
+          : deliveryFxAttempted[fxKey] ? "，未能自動取得，可手動輸入匯率，或直接輸入實際接貨數字"
+          : "，到期日未到／尚未取得，可手動輸入匯率，或直接輸入實際接貨數字") + "）</span>";
     } else {
       var fxKey2 = deliveryFxKey(t, delivered);
       main += " · 估算 <b class='num'>" + fmtShares(ds.totalShares) + " 股</b>" +
         (ds.oddLot != null
           ? " · Odd lot 現金估算 <b class='num'>" + fmtMoney2Ccy(t.currency, ds.oddLot) + "</b>"
           : " · Odd lot 現金待到期收市價" +
-            (deliveryFxFetching[fxKey2] ? "（拉取緊…）"
-              : deliveryFxAttempted[fxKey2] ? "（自動拉唔到，可入實際接貨數字）" : ""));
+            (deliveryFxFetching[fxKey2] ? "（正在取得…）"
+              : deliveryFxAttempted[fxKey2] ? "（未能自動取得，可輸入實際接貨數字）" : ""));
       sub = '<br><span class="sub">' + fmtShares(ds.units) + " 張（每張 " +
         fmtMoneyCcy(t.currency, ds.denomination) + "）× 每張 " + fmtShares(ds.perUnit) +
         " 股 · 接貨價 " + fmtPrice(ds.strike) + " " + esc(ds.stockCcy) + " · " +
         (ds.fx.source === "same"
-          ? "本金同股票同一貨幣，匯率 1"
+          ? "本金與股票屬同一貨幣，匯率 1"
           : "到期匯率 " + esc(ds.pair) + " " + fmtFxRate(ds.fx.rate) +
             (ds.fx.date ? "（" + ds.fx.date + "）" : "") +
             "（" + deliveryFxSourceLabel(ds.fx.source) + "）" +
-            (t.currency === "CNH" && ds.fx.source === "auto-ecb" ? "，CNH 以 CNY 參考匯率計" : "")) +
+            (t.currency === "CNH" && ds.fx.source === "auto-ecb" ? "，CNH 以 CNY 參考匯率計算" : "")) +
         (ds.expiryClose
           ? " · 碎股每張 " + ds.fraction.toFixed(4) + " 股 × 到期收市價 " +
             fmtPrice(ds.expiryClose.price) + " " + esc(ds.stockCcy) +
             (ds.expiryClose.date ? "（" + ds.expiryClose.date + "）" : "")
           : "") +
         (delivered.perf != null ? " · Worst Performer 收市/期初 " + fmtRate(delivered.perf) : "") +
-        "<br>未入實際接貨數字，以上係估算（發行商用 Bloomberg BFIX fixing，公開匯率只係接近），" +
-        "同 confirmation 可以有出入，odd lot 尤其敏感；" +
-        "收到 confirmation 撳「輸入實際接貨」入返實際股數同 odd lot 現金，就會以實際為準。</span>";
+        "<br>尚未輸入實際接貨數字，以上屬估算（發行商使用 Bloomberg BFIX fixing，公開匯率僅屬接近），" +
+        "與 confirmation 可能有出入，odd lot 尤其敏感；" +
+        "收到 confirmation 後按「輸入實際接貨」輸入實際股數及 odd lot 現金，便會以實際數字為準。</span>";
     }
     deliveredLine = '<p class="delivered-line">' + main + actualBtn + fxBtn + sub + "</p>";
   }
@@ -2339,7 +2339,7 @@ function tradeCard(t, today) {
   var mi = monthlyInterestOf(t), tr = totalReturnOf(t, today), fee = feeAmountOf(t);
   var acc = accruedCouponOf(t, today);
   var figs = '<div class="kv">' +
-    "<div><span>Tenor（自動計）</span>" + (tenor ? fmtTenor(tenor) + (tenor.startIsFallback ? "（由 Trade Date 起計）" : "") : "—") + "</div>" +
+    "<div><span>Tenor（自動計算）</span>" + (tenor ? fmtTenor(tenor) + (tenor.startIsFallback ? "（由 Trade Date 起計）" : "") : "—") + "</div>" +
     "<div><span>" + (t.product === "PBE" ? "Flat Coupon 下限票息率" : "票息率 Coupon") + "</span>" + fmtRate(t.couponRate) +
       (t.couponRate != null
         ? (t.product === "PBE" ? "（全期下限）" : "（每月 " + (t.couponRate / 12).toFixed(2) + "%）")
@@ -2378,8 +2378,8 @@ function tradeCard(t, today) {
     var boundsW = observationBoundariesOf(t);
     if (boundsW && Math.abs(daysBetweenISO(boundsW[boundsW.length - 1], t.maturityDate)) > 7)
       schedWarn = '<p class="reason">注意：Expiry Date（' + t.maturityDate +
-        '）同觀察期時間表唔一致——按 Issue Date／Call Commencement 推算，最後一期結束 ' +
-        boundsW[boundsW.length - 1] + '，累計票息跟時間表計。請核對 termsheet 嘅 Expiry Date。</p>';
+        '）與觀察期時間表不一致——按 Issue Date／Call Commencement 推算，最後一期結束 ' +
+        boundsW[boundsW.length - 1] + '，累計票息按時間表計算。請核對 termsheet 的 Expiry Date。</p>';
   }
 
   var actions = '<div class="card-actions">' +
@@ -2442,7 +2442,7 @@ function basketFieldset(u, i) {
     fInput("b-code-" + i, "代號（港股如 0700，美股如 AAPL）", u.code) +
     fInput("b-name-" + i, "股票名稱", u.stockName || "") +
     fInput("b-init-" + i, "Issue price（Trade Date 收市價，留空／0 會自動補回）", posPrice(u.initialPrice), 'inputmode="decimal"') +
-    fInput("b-initdate-" + i, "Issue price 來源日期（自動填入先有）", u.initialPriceDate || "", "readonly") +
+    fInput("b-initdate-" + i, "Issue price 來源日期（自動填入時才會顯示）", u.initialPriceDate || "", "readonly") +
     fInput("b-close-" + i, "最新收市價", posPrice(u.closePrice), 'inputmode="decimal"') +
     fInput("b-chgpct-" + i, "收市升跌 %", u.closeChangePercent, 'inputmode="decimal"') +
     fDate("b-closedate-" + i, "收市價日期", u.closeDate) +
@@ -2450,9 +2450,9 @@ function basketFieldset(u, i) {
     '<label class="checkline"><input type="checkbox" id="b-pending-' + i + '"' + ((u.initialPricePending || posPrice(u.initialPrice) == null) ? " checked" : "") +
       " /> Issue price 待更新（留空／0 會自動用 Trade Date 收市價補回，假期用之前最近交易日）</label>" +
     '<label class="checkline"><input type="checkbox" id="b-kohit-' + i + '"' + ((u.koHit && posPrice(u.initialPrice) != null) ? " checked" : "") +
-      " /> 曾到過 KO 障礙（Memory Daily 記憶）</label>" +
-    '<div class="fgrid">' + fDate("b-kohitdate-" + i, "首次到 KO 日期", u.koHitDate) + "</div>" +
-    (i > 0 ? '<button class="btn sm danger" data-action="remove-stock" data-i="' + i + '">移除呢隻股票</button>' : "") +
+      " /> 曾觸及 KO 障礙（Memory Daily 記憶）</label>" +
+    '<div class="fgrid">' + fDate("b-kohitdate-" + i, "首次觸及 KO 日期", u.koHitDate) + "</div>" +
+    (i > 0 ? '<button class="btn sm danger" data-action="remove-stock" data-i="' + i + '">移除此股票</button>' : "") +
     "</fieldset>";
 }
 function openForm(draft) {
@@ -2467,21 +2467,21 @@ function openForm(draft) {
     fSelect("f-issuer", "發行商 Issuer", options(ISSUERS, draft.issuer)) +
     fInput("f-issuercode", "發行商編號 Issuer Code", draft.issuerCode) +
     fSelect("f-product", "產品 Product", options(PRODUCTS, draft.product)) +
-    fSelect("f-ccy", "貨幣 CCY（只有 CNH，冇 CNY）", options(CURRENCIES, draft.currency)) +
+    fSelect("f-ccy", "貨幣 CCY（只有 CNH，沒有 CNY）", options(CURRENCIES, draft.currency)) +
     fInput("f-notional", "金額 Amount（可留空＝待補金額）", draft.notional == null ? "" : Number(draft.notional).toLocaleString("en-HK"), 'inputmode="numeric"') +
     /* PBE 下限票息率係全期下限（例 13.87%），唔係 FCN 每月派息
        年率，唔做 0.12 向上調整，唔好改咗 termsheet 個數 */
     fInput("f-coupon", isPbe
-      ? "Flat Coupon / 下限票息率 %（全期下限，唔做 0.12 調整）"
-      : "Coupon %（自動向上調整至 0.12 嘅倍數，10 → 10.08）",
+      ? "Flat Coupon / 下限票息率 %（全期下限，不作 0.12 調整）"
+      : "Coupon %（自動向上調整至 0.12 的倍數，10 → 10.08）",
       isPbe ? draft.couponRate : normalizeCoupon(draft.couponRate), 'inputmode="decimal"') +
-    fInput("f-fee", "Fee %（百分比，唔係 bp）", draft.feeRate, 'inputmode="decimal"') +
-    fSelect("f-status", "事件記錄（俾 Lifecycle 自動識別用）", STATUSES.map(function (s) {
+    fInput("f-fee", "Fee %（百分比，並非 bp）", draft.feeRate, 'inputmode="decimal"') +
+    fSelect("f-status", "事件記錄（供 Lifecycle 自動識別）", STATUSES.map(function (s) {
       return '<option value="' + s.v + '"' + (s.v === draft.status ? " selected" : "") + ">" + s.label + "</option>";
     }).join("")) +
     "</div></fieldset>" +
 
-    '<fieldset><legend>日期（Tenor 會自動計）</legend><div class="fgrid">' +
+    '<fieldset><legend>日期（Tenor 會自動計算）</legend><div class="fgrid">' +
     fDate("f-tradedate", "Trade Date", draft.tradeDate) +
     fDate("f-issuedate", "Issue Date", draft.issueDate) +
     fDate("f-callcomm", "Call Date（Call Commencement）", draft.callCommencementDate) +
@@ -2497,11 +2497,11 @@ function openForm(draft) {
     fInput("f-kilevel", "KI 水平 %（None 或 0 ＝ 無 KI）", draft.kiLevel, 'inputmode="decimal"') +
     (isPbe ? fInput("f-couponbarrier", "Coupon Barrier %（PBE）", draft.couponBarrier, 'inputmode="decimal"') : "") +
     (isPbe ? fInput("f-callbarrier", "Call Barrier %（PBE）", draft.callBarrier, 'inputmode="decimal"') : "") +
-    (isPbe ? fInput("f-actualreturn", "實際回報 %（PBE，未定就留空）", draft.actualReturnRate, 'inputmode="decimal"') : "") +
+    (isPbe ? fInput("f-actualreturn", "實際回報 %（PBE，未定則留空）", draft.actualReturnRate, 'inputmode="decimal"') : "") +
     '</div><div class="preview" id="flagPreview"></div></fieldset>' +
 
     '<div id="basketBox">' + draft.basket.map(basketFieldset).join("") + "</div>" +
-    '<div class="fileline"><button class="btn sm" data-action="add-stock">＋ 加股票（最多 4 隻）</button></div>' +
+    '<div class="fileline"><button class="btn sm" data-action="add-stock">＋ 新增股票（最多 4 隻）</button></div>' +
 
     '<fieldset><legend>備註</legend><label class="f"><span>Notes</span>' +
     '<textarea id="f-notes" rows="2" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface)">' +
@@ -2579,7 +2579,7 @@ function readFormDraft() {
         if (b.initialPrice != null && match.initialPrice === b.initialPrice && b.initialPriceDate == null)
           b.initialPriceDate = match.initialPriceDate;
         /* 期初價冇改過就保留自動填入標記同來源日期；人手改過價就
-           當人手輸入，來源日期清走，之後改 Trade Date 都唔會覆蓋佢 */
+           當手動輸入，來源日期清走，之後改 Trade Date 都唔會覆蓋佢 */
         if (b.initialPrice == null && (match.initialPriceAuto || match.initialPriceDate)) {
           /* 改 Trade Date 清走咗自動期初價：保留 auto 標記等重新補回 */
           b.initialPriceAuto = true;
@@ -2649,15 +2649,15 @@ function refreshFormPreviews() {
   var tenor = tenorDetailOf(d);
   var tp = document.getElementById("tenorPreview");
   if (tp) tp.innerHTML = tenor
-    ? "Tenor（自動計）：<b>" + fmtTenor(tenor) + "</b> — 由 " + (d.issueDate || d.tradeDate) +
-      (d.issueDate ? "" : "（未填 Issue Date，用 Trade Date）") + " 計到 Expiry " + d.maturityDate +
-      "；只計完整曆月，唔足一個月唔會當一個月，亦唔會四捨五入。"
-    : "Tenor：填好 Issue Date（或 Trade Date）同 Expiry Date 之後自動計。";
+    ? "Tenor（自動計算）：<b>" + fmtTenor(tenor) + "</b> — 由 " + (d.issueDate || d.tradeDate) +
+      (d.issueDate ? "" : "（未填 Issue Date，使用 Trade Date）") + " 計算至 Expiry " + d.maturityDate +
+      "；只計算完整曆月，不足一個月不會視作一個月，亦不會四捨五入。"
+    : "Tenor：填妥 Issue Date（或 Trade Date）及 Expiry Date 後自動計算。";
   var comp = comparableOfTrade(d);
   var fp = document.getElementById("flagPreview");
   if (fp) fp.innerHTML = comp.flag
     ? "Comparable Products Flag（自動識別）：<b class='gold'>" + comp.flag + "</b> — " + esc(comp.info[0])
-    : "Comparable Products Flag：未能識別（此組合不在 Excel 對照表 E01–E31 之內，唔會估一個出嚟）。";
+    : "Comparable Products Flag：未能識別（此組合不在 Excel 對照表 E01–E31 之內，不會猜測填入）。";
   var fg = document.getElementById("figPreview");
   if (fg) {
     var lines = d.basket.filter(function (u) { return u.code; }).map(function (u) {
@@ -2672,27 +2672,27 @@ function refreshFormPreviews() {
         (eki != null ? " · EKI " + fmtPrice(eki) : " · 無 KI");
     });
     var mi = monthlyInterestOf(d), tr = totalReturnOf(d);
-    fg.innerHTML = "<b>每隻股票嘅衍生價（按上面水平自動計）</b><br>" +
-      (lines.length ? lines.join("<br>") : "填好股票代號同意初價之後顯示。") +
+    fg.innerHTML = "<b>每隻股票的衍生價格（按上述水平自動計算）</b><br>" +
+      (lines.length ? lines.join("<br>") : "填妥股票代號及期初價後顯示。") +
       "<br>每月利息：" + (mi == null ? "N/A" : fmtMoneyCcy(d.currency, mi)) + " · 總回報：" + (tr == null ? "—" : fmtMoneyCcy(d.currency, tr)) +
       (d.couponRate != null
         ? (d.product === "PBE"
-            ? "<br>下限票息率 " + fmtRate(d.couponRate) + "（全期下限，唔做 0.12 調整）"
+            ? "<br>下限票息率 " + fmtRate(d.couponRate) + "（全期下限，不作 0.12 調整）"
             : "<br>Coupon " + fmtRate(d.couponRate) + "（每月 " + (d.couponRate / 12).toFixed(2) +
-              "%；入任何數都會自動向上調整至 0.12 嘅倍數，例如 10 → 10.08%）")
+              "%；輸入任何數值均會自動向上調整至 0.12 的倍數，例如 10 → 10.08%）")
         : "");
   }
 }
 function saveTrade() {
   var d = readFormDraft();
-  if (!d.clientName) { toast("請填客戶名。", true); return; }
-  if (d.basket.length === 0 || !d.basket[0].code) { toast("請填至少一隻相關股票代號。", true); return; }
-  if (d.basket.some(function (u) { return !u.code; })) { toast("每隻股票都要填代號，唔要嘅請移除。", true); return; }
-  if (d.notional != null && d.notional <= 0) { toast("金額要大過 0，或者留空做待補金額。", true); return; }
+  if (!d.clientName) { toast("請填寫客戶名稱。", true); return; }
+  if (d.basket.length === 0 || !d.basket[0].code) { toast("請填寫至少一隻相關股票代號。", true); return; }
+  if (d.basket.some(function (u) { return !u.code; })) { toast("每隻股票均須填寫代號，不需要的請移除。", true); return; }
+  if (d.notional != null && d.notional <= 0) { toast("金額須大於 0，或留空作待補金額。", true); return; }
   if (d.product !== "PBE") d.couponRate = normalizeCoupon(d.couponRate);
   /* Trade Date 改咗（或者之前已儲存嘅來源日期同 Trade Date 對唔上）：
      自動填入嘅 Issue price 清走，用新 Trade Date 重新補回（先用已存
-     歷史即刻補，補唔到就標待更新等自動更新拉取）；人手輸入嘅唔郁。
+     歷史即刻補，補唔到就標待更新等自動更新拉取）；手動輸入嘅唔郁。
      期初價變咗，舊 koHit 標記一齊清走，補回後全段重掃首次到 KO。 */
   var refilledInitial = 0, pendingInitial = 0;
   var oldRecord = editingId ? trades.find(function (x) { return x.id === editingId; }) : null;
@@ -2725,9 +2725,9 @@ function saveTrade() {
     var idx = trades.findIndex(function (t) { return t.id === editingId; });
     if (idx >= 0) trades[idx] = d;
     toast(refilledInitial > 0
-      ? "已更新記錄，Issue price 已跟新 Trade Date 重新填入，KO 判定已重新掃描。"
+      ? "已更新記錄，Issue price 已按新 Trade Date 重新填入，KO 判定已重新掃描。"
       : pendingInitial > 0
-        ? "已更新記錄，Issue price 待更新，會自動用新 Trade Date 收市價補回。"
+        ? "已更新記錄，Issue price 待更新，會自動以新 Trade Date 收市價補回。"
         : "已更新記錄。");
   } else {
     d.id = uid();
@@ -2750,12 +2750,12 @@ function openPriceUpdate(id) {
       fInput("p-close-" + i, "最新收市價", posPrice(u.closePrice), 'inputmode="decimal"') +
       fInput("p-chg-" + i, "升跌 %", u.closeChangePercent, 'inputmode="decimal"') +
       fDate("p-date-" + i, "收市日期", u.closeDate || todayISO()) +
-      fInput("p-init-" + i, "Issue price（待更新嗰陣喺度填返 Trade Date 收市價）", posPrice(u.initialPrice), 'inputmode="decimal"') +
+      fInput("p-init-" + i, "Issue price（待更新時在此填入 Trade Date 收市價）", posPrice(u.initialPrice), 'inputmode="decimal"') +
       "</div></fieldset>";
   }).join("");
   openModal("<h3>更新收市價 — " + esc(t.clientName) + " · " + esc(t.issuerCode || "") + "</h3>" + rows +
-    '<p class="small dim">收市價去到 KO 障礙價嗰陣會自動記低「曾到 KO」（Memory Daily 用）。Issue price 一經填好就唔會再被覆寫。</p>' +
-    '<div class="fileline"><button class="btn goldbtn" data-action="auto-price-one" data-id="' + t.id + '">自動拉取呢筆嘅收市價</button></div>' +
+    '<p class="small dim">當收市價達到 KO 障礙價時，會自動記錄「曾觸及 KO」（供 Memory Daily 使用）。Issue price 一經填妥，便不會再被覆寫。</p>' +
+    '<div class="fileline"><button class="btn goldbtn" data-action="auto-price-one" data-id="' + t.id + '">自動取得此記錄的收市價</button></div>' +
     '<div class="fileline"><button class="btn primary" data-action="save-price">儲存收市價</button>' +
     '<button class="btn" data-action="close-modal">取消</button></div>');
 }
@@ -2772,7 +2772,7 @@ function savePrice() {
     if (c != null && dt) u.closeDate = dt;
     var init = posPrice(num("p-init-" + i));
     if (init != null && posPrice(u.initialPrice) == null) {
-      /* 喺度人手填嘅期初價當人手輸入，唔標自動來源日期 */
+      /* 喺度人手填嘅期初價當手動輸入，唔標自動來源日期 */
       u.initialPrice = init;
       u.initialPricePending = false;
       u.initialPriceDate = null;
@@ -2790,7 +2790,7 @@ function savePrice() {
   var first = t.basket[0];
   if (first) { t.initialPrice = first.initialPrice; }
   persist(); closeModal(); render();
-  toast("收市價已更新，狀態同提醒已重新計過。");
+  toast("收市價已更新，狀態及提醒已重新計算。");
 }
 /* 自動拉取已結算接貨記錄嘅到期日匯率同到期收市價，只係用嚟估算：
    - 匯率：termsheet 定義係 Bloomberg BFIX 到期日港股收市 fixing，
@@ -2804,7 +2804,7 @@ function savePrice() {
      同收市價更新相同來源（騰訊日線，東方財富後備）拉歷史收市價，
      存入記錄，odd lot 現金估算要用。
    只傳送貨幣／股票代號同到期日，唔傳送任何客戶資料。
-   拉到就存入該筆記錄；拉唔到就留待人手輸入匯率／實際接貨數字，
+   拉到就存入該筆記錄；拉唔到就留待手動輸入匯率／實際接貨數字，
    唔會估一個匯率或收市價出嚟。已入實際接貨數字嘅記錄唔拉、唔覆寫。 */
 function eastmoneyFxMarket(symbol) {
   /* 東方財富外匯市場碼：離岸人民幣結尾（USDCNH、HKDCNH 等）133，其餘 119 */
@@ -2909,7 +2909,7 @@ function ensureDeliveryFx(today) {
           job.t.deliveryFxFor = job.forDate;
           changed = true;
         }
-      }, function () { /* 拉唔到：張卡會顯示可人手輸入 */ }));
+      }, function () { /* 未能取得：張卡會顯示可手動輸入 */ }));
     if (job.needClose) tasks.push(
       fetchExpiryClose(job.t, job.delivered, job.forDate).then(function (bar) {
         var still = trades.find(function (x) { return x.id === job.t.id; });
@@ -2921,16 +2921,16 @@ function ensureDeliveryFx(today) {
           job.t.deliveryExpiryCloseFor = job.forDate;
           changed = true;
         }
-      }, function () { /* 拉唔到：odd lot 顯示待到期收市價 */ }));
+      }, function () { /* 未能取得：odd lot 顯示待到期收市價 */ }));
     Promise.all(tasks).then(function () { run(i + 1); });
   }
   run(0);
 }
 var fxTradeId = null;
 function deliveryFxPreview(t, delivered, rate) {
-  if (!(rate > 0)) return "入匯率之後即刻計俾你睇：每張股數、總股數同 odd lot 現金估算。";
+  if (!(rate > 0)) return "輸入匯率後立即計算並顯示：每張股數、總股數及 odd lot 現金估算。";
   var ds = computeDelivery(t, delivered, rate);
-  if (ds.pending === "terms") return "未有齊本金／接貨價，計唔到股數。";
+  if (ds.pending === "terms") return "尚未齊備本金／接貨價，無法計算股數。";
   return fmtShares(ds.units) + " 張 × 每張 " + fmtShares(ds.perUnit) + " 股 = <b>" +
     fmtShares(ds.totalShares) + " 股</b>" +
     (ds.oddLot != null
@@ -2944,7 +2944,7 @@ function openDeliveryFx(id) {
   if (!t) return;
   var today = todayISO();
   var delivered = deliveredEntryOf(t, today);
-  if (!delivered) { toast("呢筆未判定為已接貨，唔使入接貨匯率。", true); return; }
+  if (!delivered) { toast("此記錄未判定為已接貨，無須輸入接貨匯率。", true); return; }
   fxTradeId = id;
   var ds = deliverySharesOf(t, delivered);
   var forDate = deliveryFxForDate(t);
@@ -2953,21 +2953,21 @@ function openDeliveryFx(id) {
     (t.notional == null ? "待補" : fmtMoneyCcy(t.currency, t.notional)) +
     "（" + fmtShares(ds.units) + " 張，每張 " + fmtMoneyCcy(t.currency, ds.denomination) + "）· 接貨價 " + fmtPrice(ds.strike) +
     " " + esc(ds.stockCcy) + "</p>" +
-    '<p class="small dim">匯率拎到期日（' + esc(forDate || "未填") + "）：1 " + esc(t.currency) +
-    " = 幾多 " + esc(ds.stockCcy) + "。發行商用 Bloomberg BFIX 到期日港股收市 fixing（唔公開），" +
-    "自動拉取用東方財富市場日線收市做最接近嘅公開來源，拉唔到先用 ECB 參考匯率後備，" +
-    "假期用之前最近營業日，張卡會標明來源。呢個只係估算，同發行商 fixing 可以有出入。" +
-    "如果 confirmation 已有實際接貨股數同 odd lot 現金，唔使估匯率，" +
-    "返去張卡撳「輸入實際接貨」入返實際數字就得。</p>" +
+    '<p class="small dim">匯率以到期日（' + esc(forDate || "未填") + "）為準：1 " + esc(t.currency) +
+    " = 多少 " + esc(ds.stockCcy) + "。發行商使用 Bloomberg BFIX 到期日港股收市 fixing（不公開），" +
+    "自動取得時以東方財富市場日線收市作為最接近的公開來源，未能取得時才改用 ECB 參考匯率作後備，" +
+    "假期使用之前最近營業日，卡片會標明來源。此僅屬估算，與發行商 fixing 可能有出入。" +
+    "如 confirmation 已有實際接貨股數及 odd lot 現金，無須估算匯率，" +
+    "返回卡片按「輸入實際接貨」輸入實際數字即可。</p>" +
     '<div class="fgrid">' +
     fInput("fx-rate", "到期匯率 " + ds.pair, ds.fx ? ds.fx.rate : "", 'inputmode="decimal"') +
     fDate("fx-date", "匯率日期", (ds.fx && ds.fx.date) || forDate) +
     "</div>" +
     '<div class="preview" id="fxPreview">' + deliveryFxPreview(t, delivered, ds.fx ? ds.fx.rate : null) + "</div>" +
     '<div class="fileline"><button class="btn primary" data-action="save-delivery-fx">儲存匯率</button>' +
-    '<button class="btn" data-action="auto-delivery-fx">重新自動拉取到期匯率</button>' +
+    '<button class="btn" data-action="auto-delivery-fx">重新自動取得到期匯率</button>' +
     '<button class="btn" data-action="close-modal">取消</button></div>' +
-    '<p class="small dim">自動拉取只傳送貨幣同到期日，唔會傳送客戶資料。</p>');
+    '<p class="small dim">自動取得只傳送貨幣及到期日，不會傳送客戶資料。</p>');
 }
 function saveDeliveryFx() {
   var t = trades.find(function (x) { return x.id === fxTradeId; });
@@ -2975,7 +2975,7 @@ function saveDeliveryFx() {
   var delivered = deliveredEntryOf(t, todayISO());
   if (!delivered) { closeModal(); return; }
   var rate = num("fx-rate");
-  if (!(rate > 0)) { toast("請入大過 0 嘅匯率。", true); return; }
+  if (!(rate > 0)) { toast("請輸入大於 0 的匯率。", true); return; }
   t.deliveryFxRate = rate;
   t.deliveryFxDate = dateVal("fx-date") || deliveryFxForDate(t);
   t.deliveryFxSource = "manual";
@@ -2984,7 +2984,7 @@ function saveDeliveryFx() {
   /* 到期收市價未拉到嘅話，俾 ensureDeliveryFx 再試拉嚟計 odd lot */
   delete deliveryFxAttempted[deliveryFxKey(t, delivered)];
   persist(); closeModal(); render();
-  toast("接貨匯率已儲存，股數同 odd lot 現金已重新計過。");
+  toast("接貨匯率已儲存，股數及 odd lot 現金已重新計算。");
 }
 function autoDeliveryFx() {
   var t = trades.find(function (x) { return x.id === fxTradeId; });
@@ -2994,36 +2994,36 @@ function autoDeliveryFx() {
   t.deliveryFxPair = null; t.deliveryFxFor = null;
   if (delivered) delete deliveryFxAttempted[deliveryFxKey(t, delivered)];
   persist(); closeModal(); render();
-  toast("拉取緊到期匯率…拉唔到嗰陣張卡會提示人手輸入。");
+  toast("正在取得到期匯率…未能取得時，卡片會提示手動輸入。");
 }
 /* 輸入實際接貨：照發行商 confirmation 入實際股數同 odd lot 現金，
    存喺記錄，張卡以實際數字為準（標明「實際，confirmation」），
    自動匯率估算唔再顯示、亦唔會覆蓋。清除之後先返去自動估算。 */
 var actualTradeId = null;
 function actualDeliveryPreview(t, delivered, shares, oddLot) {
-  if (!(shares > 0)) return "入實際股數之後即刻顯示俾你核對；odd lot 現金可照 confirmation 一併入。";
+  if (!(shares > 0)) return "輸入實際股數後立即顯示以供核對；odd lot 現金可按 confirmation 一併輸入。";
   return "實際接貨：<b>" + esc(deliveredLabel(delivered)) + " " + fmtShares(shares) + " 股</b>" +
     (oddLot != null ? " · Odd lot 現金 <b>" + fmtMoney2Ccy(t.currency, oddLot) + "</b>" : "") +
-    "<br>儲存之後以呢啲實際數字為準，自動估算唔會覆蓋。";
+    "<br>儲存後以這些實際數字為準，自動估算不會覆蓋。";
 }
 function openActualDelivery(id) {
   var t = trades.find(function (x) { return x.id === id; });
   if (!t) return;
   var delivered = deliveredEntryOf(t, todayISO());
-  if (!delivered) { toast("呢筆未判定為已接貨，唔使入實際接貨數字。", true); return; }
+  if (!delivered) { toast("此記錄未判定為已接貨，無須輸入實際接貨數字。", true); return; }
   actualTradeId = id;
   var actual = actualDeliveryOf(t, delivered);
   var ds = deliverySharesOf(t, delivered);
   var estimateNote = "";
   if (!actual && !ds.pending)
-    estimateNote = "<p class='small dim'>而家張卡顯示嘅 " + fmtShares(ds.totalShares) +
-      " 股係按到期匯率估算，同發行商 confirmation 可以有出入；入咗實際數字之後會以實際為準。</p>";
+    estimateNote = "<p class='small dim'>現時卡片顯示的 " + fmtShares(ds.totalShares) +
+      " 股是按到期匯率估算，與發行商 confirmation 可能有出入；輸入實際數字後會以實際數字為準。</p>";
   openModal("<h3>輸入實際接貨 — " + esc(t.issuerCode || t.clientName) + "</h3>" +
     "<p>已接貨：<b>" + esc(deliveredLabel(delivered)) + "</b> · 本金 " +
     (t.notional == null ? "待補" : fmtMoneyCcy(t.currency, t.notional)) +
     " · 接貨價 " + fmtPrice(ds.strike) + " " + esc(ds.stockCcy) + "</p>" +
-    '<p class="small dim">照發行商 confirmation 入實際接咗幾多股、同 odd lot 現金（' +
-    esc(t.currency) + "）。儲存之後張卡會顯示實際數字，自動匯率更新唔會覆蓋佢。</p>" +
+    '<p class="small dim">按發行商 confirmation 輸入實際接貨股數及 odd lot 現金（' +
+    esc(t.currency) + "）。儲存後卡片會顯示實際數字，自動匯率更新不會覆蓋。</p>" +
     estimateNote +
     '<div class="fgrid">' +
     fInput("actual-shares", "實際接貨股數（股）", actual ? actual.shares : "", 'inputmode="decimal"') +
@@ -3032,7 +3032,7 @@ function openActualDelivery(id) {
     '<div class="preview" id="actualPreview">' +
     actualDeliveryPreview(t, delivered, actual ? actual.shares : null, actual ? actual.oddLot : null) + "</div>" +
     '<div class="fileline"><button class="btn primary" data-action="save-actual-delivery">儲存實際接貨</button>' +
-    (actual ? '<button class="btn danger" data-action="clear-actual-delivery">清除實際數字（改返自動估算）</button>' : "") +
+    (actual ? '<button class="btn danger" data-action="clear-actual-delivery">清除實際數字（恢復自動估算）</button>' : "") +
     '<button class="btn" data-action="close-modal">取消</button></div>');
 }
 function saveActualDelivery() {
@@ -3042,15 +3042,15 @@ function saveActualDelivery() {
   if (!delivered) { closeModal(); return; }
   var shares = num("actual-shares");
   var oddLot = num("actual-oddlot");
-  if (!(shares > 0)) { toast("請入實際接貨股數（大過 0）。", true); return; }
-  if (oddLot != null && oddLot < 0) { toast("Odd lot 現金唔可以係負數，請核對 confirmation 數字。", true); return; }
+  if (!(shares > 0)) { toast("請輸入實際接貨股數（大於 0）。", true); return; }
+  if (oddLot != null && oddLot < 0) { toast("Odd lot 現金不可為負數，請核對 confirmation 數字。", true); return; }
   t.actualDeliveryShares = shares;
   t.actualDeliveryOddLot = oddLot;
   t.actualDeliveryCode = delivered.entry.code;
   persist(); closeModal(); render();
   toast("實際接貨已儲存：" + fmtShares(shares) + " 股" +
     (oddLot != null ? " · Odd lot 現金 " + fmtMoney2Ccy(t.currency, oddLot) : "") +
-    "，張卡以實際數字為準。");
+    "，卡片以實際數字為準。");
 }
 function clearActualDelivery() {
   var t = trades.find(function (x) { return x.id === actualTradeId; });
@@ -3061,13 +3061,13 @@ function clearActualDelivery() {
   t.actualDeliveryOddLot = null;
   t.actualDeliveryCode = null;
   persist(); closeModal(); render();
-  toast("已清除實際接貨數字，張卡改返顯示自動匯率估算。");
+  toast("已清除實際接貨數字，卡片恢復顯示自動匯率估算。");
 }
 function askDelete(id) {
   var t = trades.find(function (x) { return x.id === id; });
   if (!t) return;
   openModal("<h3>刪除記錄？</h3><p>" + esc(t.clientName) + " · " + esc(t.issuer) + " " + esc(t.product) +
-    " · " + esc(t.issuerCode || "") + "<br>刪除之後冇得復原（除非你有匯出備份）。</p>" +
+    " · " + esc(t.issuerCode || "") + "<br>刪除後無法復原（除非你已匯出備份）。</p>" +
     '<div class="fileline"><button class="btn danger" data-action="confirm-delete" data-id="' + id + '">確認刪除</button>' +
     '<button class="btn" data-action="close-modal">取消</button></div>');
 }
@@ -3076,28 +3076,28 @@ function openTutorial() {
   var embedded = isEmbeddedFrame() && !installed;
   var body;
   if (installed) {
-    body = "<p><b>你已經加咗喇</b> — 你而家就係由主畫面開緊呢個 app。</p>";
+    body = "<p><b>你已經加入</b> — 你現時正由主畫面開啟此 App。</p>";
   } else if (embedded) {
-    body = '<p><b>第一步要做啱，唔係會加錯咗 Muse：</b></p>' +
-      "<p>你而家喺 Muse 入面開緊嵌入版。喺呢度「加入主畫面」，iPhone 只會認到 Muse——名稱會係「Muse」、灰色 M 圖示、網址係 muse.ai，撳入去只會開 Muse 首頁，唔係 ELI 記錄。</p>" +
+    body = '<p><b>第一步必須正確，否則會誤加 Muse：</b></p>' +
+      "<p>你現時正在 Muse 內開啟嵌入版。在此「加入主畫面」，iPhone 只會識別 Muse——名稱會是「Muse」、灰色 M 圖示、網址為 muse.ai，按下後只會開啟 Muse 首頁，而非 ELI 記錄。</p>" +
       '<ol class="steps">' +
-      "<li>撳下面「用完整頁面開啟」，等 ELI 記錄變成 Safari 嘅頂層頁面。</li>" +
-      "<li>去到完整頁面之後，先撳 Safari 底部中間嘅 <b>分享</b> 掣（向上箭嘴嗰個），碌落去撳 <b>「加入主畫面」</b>。</li>" +
-      "<li>加入之前睇清楚確認畫面：圖示應該係<b>深藍色底、金色「ELI」字</b>，名稱係<b>「ELI 記錄」</b>。如果見到灰色 M、「Muse」或者網址得 muse.ai，即係加錯咗外框——即刻撳左上角 ✕ 取消，唔好撳「加入」。</li>" +
-      "<li>確認啱先撳右上角 <b>「加入」</b>。之後喺主畫面撳「ELI 記錄」圖示，就會直接開返 ELI 記錄。</li></ol>" +
-      '<div class="fileline"><a class="btn goldbtn" href="." target="_top">用完整頁面開啟 ELI 記錄</a></div>' +
-      '<p class="small dim">留意：呢個 app 要有網絡先開到；你嘅記錄存喺呢部電話，加入主畫面唔會影響已存嘅記錄。</p>';
+      "<li>按下方「以完整頁面開啟」，使 ELI 記錄成為 Safari 的頂層頁面。</li>" +
+      "<li>到達完整頁面後，先按 Safari 底部中間的 <b>分享</b> 按鈕（向上箭嘴圖示），向下捲動並按 <b>「加入主畫面」</b>。</li>" +
+      "<li>加入之前請看清楚確認畫面：圖示應為<b>深藍色底、金色「ELI」字</b>，名稱為<b>「ELI 記錄」</b>。如見到灰色 M、「Muse」或網址只有 muse.ai，即屬誤加外框——請立即按左上角 ✕ 取消，切勿按「加入」。</li>" +
+      "<li>確認無誤後才按右上角 <b>「加入」</b>。其後在主畫面按「ELI 記錄」圖示，便會直接開啟 ELI 記錄。</li></ol>" +
+      '<div class="fileline"><a class="btn goldbtn" href="." target="_top">以完整頁面開啟 ELI 記錄</a></div>' +
+      '<p class="small dim">留意：此 App 須有網絡才可開啟；你的記錄存放在此電話，加入主畫面不會影響已儲存的記錄。</p>';
   } else {
     body = '<ol class="steps">' +
-      "<li>確認你係用 <b>Safari</b> 開緊呢個完整頁面（唔好用其他 app 入面嘅內置瀏覽器）。</li>" +
-      "<li>撳 Safari 底部中間嘅 <b>分享</b> 掣（向上箭嘴嗰個）。</li>" +
-      "<li>喺選單碌落去，撳 <b>「加入主畫面」</b>。</li>" +
-      "<li>加入之前睇清楚確認畫面：圖示應該係<b>深藍色底、金色「ELI」字</b>，名稱係<b>「ELI 記錄」</b>。如果見到灰色 M、「Muse」或者網址得 muse.ai，即係你開緊嘅係 Muse 外框——即刻撳左上角 ✕ 取消，返去用完整頁面開過。</li>" +
-      "<li>確認啱之後撳右上角 <b>「加入」</b>。之後喺主畫面撳「ELI 記錄」圖示，就會直接開返 ELI 記錄，全螢幕好似真 app 咁用。</li></ol>" +
-      '<p class="small dim">留意：呢個 app 要有網絡先開到；你嘅記錄存喺呢部電話，加入主畫面唔會影響已存嘅記錄。</p>';
+      "<li>確認你正使用 <b>Safari</b> 開啟此完整頁面（切勿使用其他 App 內的內置瀏覽器）。</li>" +
+      "<li>按 Safari 底部中間的 <b>分享</b> 按鈕（向上箭嘴圖示）。</li>" +
+      "<li>在選單向下捲動，按 <b>「加入主畫面」</b>。</li>" +
+      "<li>加入之前請看清楚確認畫面：圖示應為<b>深藍色底、金色「ELI」字</b>，名稱為<b>「ELI 記錄」</b>。如見到灰色 M、「Muse」或網址只有 muse.ai，即表示你開啟的是 Muse 外框——請立即按左上角 ✕ 取消，返回並以完整頁面重新開啟。</li>" +
+      "<li>確認無誤後按右上角 <b>「加入」</b>。其後在主畫面按「ELI 記錄」圖示，便會直接開啟 ELI 記錄，並以全螢幕如原生 App 般使用。</li></ol>" +
+      '<p class="small dim">留意：此 App 須有網絡才可開啟；你的記錄存放在此電話，加入主畫面不會影響已儲存的記錄。</p>';
   }
-  openModal("<h3>點樣加入主畫面？（iPhone）</h3>" + body +
-    '<div class="fileline"><button class="btn primary" data-action="close-modal">知道喇</button></div>');
+  openModal("<h3>如何加入主畫面？（iPhone）</h3>" + body +
+    '<div class="fileline"><button class="btn primary" data-action="close-modal">明白</button></div>');
 }
 
 /* ================= export helpers ================= */
@@ -3147,12 +3147,12 @@ function askExportPassword(mode) {
   exportMode = mode;
   var title = mode === "csv" ? "匯出 CSV" : "匯出 JSON 備份";
   openModal("<h3>" + title + "</h3>" +
-    '<p class="small dim">填備份密碼就會匯出加密檔（可以同 app 密碼唔同），匯入嗰陣要入返密碼；' +
-    "留空就匯出明文" + (mode === "csv" ? " CSV，可以直接用 Excel 開" : "") +
-    "。唔記得備份密碼就開唔返加密備份，請記好。</p>" +
+    '<p class="small dim">填寫備份密碼便會匯出加密檔案（可與 App 密碼不同），匯入時須重新輸入密碼；' +
+    "留空則匯出明文" + (mode === "csv" ? " CSV，可直接以 Excel 開啟" : "") +
+    "。如忘記備份密碼，將無法開啟加密備份，請妥善記住。</p>" +
     '<label class="f"><span>備份密碼（可選，至少 6 位）</span>' +
     '<input type="password" id="export-pw" autocomplete="new-password" /></label>' +
-    '<label class="f" style="margin-top:10px"><span>再入一次備份密碼確認</span>' +
+    '<label class="f" style="margin-top:10px"><span>再次輸入備份密碼確認</span>' +
     '<input type="password" id="export-pw2" autocomplete="new-password" /></label>' +
     '<p class="lock-err" id="export-err" role="alert"></p>' +
     '<div class="fileline"><button class="btn goldbtn" data-action="confirm-export">匯出</button>' +
@@ -3165,19 +3165,19 @@ function doExportWithPassword() {
   var pw = document.getElementById("export-pw").value;
   var pw2 = document.getElementById("export-pw2").value;
   var err = document.getElementById("export-err");
-  if (pw && pw.length < 6) { err.textContent = "備份密碼至少要 6 位。"; return; }
-  if (pw !== pw2) { err.textContent = "兩次輸入嘅備份密碼唔一致，請再入過。"; return; }
+  if (pw && pw.length < 6) { err.textContent = "備份密碼至少須為 6 位。"; return; }
+  if (pw !== pw2) { err.textContent = "兩次輸入的備份密碼不一致，請重新輸入。"; return; }
   var mode = exportMode;
   closeModal();
   if (mode === "csv") {
     var csvText = buildCsvText();
     if (!pw) {
       download("ELI-data-" + todayISO() + ".csv", csvText, "text/csv");
-      toast("明文 CSV 已匯出（Excel「ELI data」格式，一個產品一行）。");
+      toast("明文 CSV 已匯出（Excel「ELI data」格式，每個產品一行）。");
     } else {
       encryptTextWithPassword(csvText, pw, "csv").then(function (env) {
         download("ELI-data-加密-" + todayISO() + ".json", JSON.stringify(env, null, 2), "application/json");
-        toast("加密 CSV 已匯出；匯入嗰陣揀呢個檔，再入備份密碼解密。");
+        toast("加密 CSV 已匯出；匯入時選擇此檔案，再輸入備份密碼解密。");
       }).catch(function (e) { toast("加密失敗（" + errText(e) + "）。", true); });
     }
     return;
@@ -3187,7 +3187,7 @@ function doExportWithPassword() {
     if (mode === "json-copy") showBackupText(jsonText, false);
     else {
       download("ELI-記錄備份-" + todayISO() + ".json", jsonText, "application/json");
-      toast("明文 JSON 備份已匯出，記得存入你自己嘅 Google Drive。如果冇下載到檔案，改用「複製 JSON 備份文字」。");
+      toast("明文 JSON 備份已匯出，請記住存入你自己的 Google Drive。如未有檔案下載，請改用「複製 JSON 備份文字」。");
     }
     return;
   }
@@ -3196,7 +3196,7 @@ function doExportWithPassword() {
     if (mode === "json-copy") showBackupText(encText, true);
     else {
       download("ELI-記錄加密備份-" + todayISO() + ".json", encText, "application/json");
-      toast("加密 JSON 備份已匯出；匯入嗰陣要入返備份密碼。");
+      toast("加密 JSON 備份已匯出；匯入時須重新輸入備份密碼。");
     }
   }).catch(function (e) { toast("加密失敗（" + errText(e) + "）。", true); });
 }
@@ -3204,9 +3204,9 @@ function doExportWithPassword() {
 function showBackupText(text, encrypted) {
   if (text == null) { askExportPassword("json-copy"); return; }
   openModal("<h3>" + (encrypted ? "加密 JSON 備份文字" : "JSON 備份文字") + "</h3>" +
-    '<p class="small dim">複製成段文字，貼去任何文件存成 .json 檔就係一份完整備份；' +
-    "匯入嗰陣貼返入備份區「貼上 JSON 備份文字」嗰格就得" +
-    (encrypted ? "，到時要入返備份密碼" : "") + "。</p>" +
+    '<p class="small dim">複製整段文字，貼上至任何文件並存為 .json 檔案，即為一份完整備份；' +
+    "匯入時貼回備份區「貼上 JSON 備份文字」欄即可" +
+    (encrypted ? "，屆時須重新輸入備份密碼" : "") + "。</p>" +
     '<textarea id="copyBox" rows="10" readonly style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface)">' +
     esc(text) + "</textarea>" +
     '<div class="fileline"><button class="btn primary" data-action="copy-backup-text">複製全部</button>' +
@@ -3219,7 +3219,7 @@ function copyBackupText() {
   function fallback() {
     var okCopy = false;
     try { okCopy = document.execCommand("copy"); } catch (e) { okCopy = false; }
-    toast(okCopy ? "已複製 JSON 備份文字。" : "自動複製唔到，文字已經全選，請手動複製（複製／Copy）。", !okCopy);
+    toast(okCopy ? "已複製 JSON 備份文字。" : "無法自動複製，文字已經全選，請手動複製（複製／Copy）。", !okCopy);
   }
   if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
     navigator.clipboard.writeText(box.value).then(function () { toast("已複製 JSON 備份文字。"); }, fallback);
@@ -3337,8 +3337,8 @@ function normalizeCsvDate(v) {
 var csvPending = null;
 function askImportPassword(env, next) {
   window._pendingEncrypted = { env: env, next: next };
-  openModal("<h3>呢份係加密備份</h3>" +
-    '<p class="small dim">請入匯出嗰陣設定嘅備份密碼解密（唔一定同 app 密碼一樣）。</p>' +
+  openModal("<h3>此為加密備份</h3>" +
+    '<p class="small dim">請輸入匯出時設定的備份密碼解密（不一定與 App 密碼相同）。</p>' +
     '<label class="f"><span>備份密碼</span>' +
     '<input type="password" id="import-pw" autocomplete="current-password" /></label>' +
     '<p class="lock-err" id="import-err" role="alert"></p>' +
@@ -3352,13 +3352,13 @@ function confirmImportPassword() {
   if (!pending) { closeModal(); return; }
   var pw = document.getElementById("import-pw").value;
   var err = document.getElementById("import-err");
-  if (!pw) { err.textContent = "請入備份密碼。"; return; }
+  if (!pw) { err.textContent = "請輸入備份密碼。"; return; }
   decryptEnvelopeToText(pending.env, pw).then(function (text) {
     window._pendingEncrypted = null;
     closeModal();
     pending.next(text);
   }).catch(function () {
-    err.textContent = "備份密碼唔啱，或者檔案已損壞，解密唔到。請再試一次。";
+    err.textContent = "備份密碼不正確，或檔案已損壞，無法解密。請再試一次。";
   });
 }
 function previewCsv(text) {
@@ -3378,7 +3378,7 @@ function previewCsv(text) {
     var norm = rows[r].map(function (h) { return String(h).trim().toLowerCase(); });
     if (norm.indexOf("customer") >= 0 && norm.indexOf("issuer") >= 0) { headerIdx = r; headers = rows[r]; break; }
   }
-  if (headerIdx < 0) { toast("搵唔到表頭（要有 Customer、Issuer 等欄名），匯入取消。", true); return; }
+  if (headerIdx < 0) { toast("找不到表頭（須有 Customer、Issuer 等欄名），匯入取消。", true); return; }
   var known = {};
   CSV_BASE.concat(CSV_TAIL).forEach(function (h) { known[h.toLowerCase()] = true; });
   var unknown = [], derived = [];
@@ -3408,15 +3408,15 @@ function previewCsv(text) {
     var tradeDate = normalizeCsvDate(tradeDateRaw);
     if (!customer && !issuerCode) return;
     var errs = [];
-    if (!customer) errs.push("冇客戶名");
-    if (!tradeDate) errs.push("Trade Date 格式唔啱（「" + tradeDateRaw + "」，可用 YYYY-MM-DD、YYYY/MM/DD 或 DD/MM/YYYY）");
+    if (!customer) errs.push("沒有客戶名稱");
+    if (!tradeDate) errs.push("Trade Date 格式不正確（「" + tradeDateRaw + "」，可用 YYYY-MM-DD、YYYY/MM/DD 或 DD/MM/YYYY）");
     /* 其餘日期欄同樣接受 Excel 嘅地區格式；有填但解析唔到先報錯跳過 */
     var dateVals = {};
     [["Issue Date", "issueDate"], ["Call Date", "callCommencementDate"],
      ["Expiry Date", "maturityDate"], ["Settlement Date", "settlementDate"]].forEach(function (f) {
       var raw = String(col(row, f[0]) || "").trim();
       dateVals[f[1]] = raw ? normalizeCsvDate(raw) : null;
-      if (raw && !dateVals[f[1]]) errs.push(f[0] + " 格式唔啱（「" + raw + "」，可用 YYYY-MM-DD、YYYY/MM/DD 或 DD/MM/YYYY）");
+      if (raw && !dateVals[f[1]]) errs.push(f[0] + " 格式不正確（「" + raw + "」，可用 YYYY-MM-DD、YYYY/MM/DD 或 DD/MM/YYYY）");
     });
     var existing = trades.find(function (t) {
       return t.issuerCode && issuerCode && t.issuerCode === issuerCode &&
@@ -3437,7 +3437,7 @@ function previewCsv(text) {
       if (!amountStatus && existing && existing.notional != null) {
         amount = existing.notional; amountStatus = "existing"; amountNote = "金額沿用現有記錄：" + fmtMoney(amount);
       }
-      if (!amountStatus) { amount = null; amountStatus = "pending"; amountNote = "冇金額，會照匯入並標示待補金額"; }
+      if (!amountStatus) { amount = null; amountStatus = "pending"; amountNote = "沒有金額，仍會匯入並標示待補金額"; }
     }
     if (amountStatus === "fallback" || amountStatus === "existing") autoFilled++;
     if (amountStatus === "pending") pendingCount++;
@@ -3484,7 +3484,7 @@ function previewCsv(text) {
         low52: prev ? (prev.low52 != null ? prev.low52 : null) : null
       });
     }
-    if (basket.length === 0) errs.push("冇任何 Underlying 代號");
+    if (basket.length === 0) errs.push("沒有任何 Underlying 代號");
     var ekiPct = toPercent(col(row, "EKI"));
     var prodRaw = String(col(row, "Product type") || "ELI").trim().toUpperCase();
     var callTypeRaw = String(col(row, "Call type") || "").trim();
@@ -3536,7 +3536,7 @@ function previewCsv(text) {
     parsed.push({ rowNo: headerIdx + ri + 2, trade: errs.length ? null : trade, errors: errs,
       action: existing ? "更新" : "新增", amountStatus: amountStatus, amountNote: amountNote,
       initialNote: missingInit.length
-        ? missingInit.map(function (u) { return u.code; }).join("、") + " 期初價缺失／0，匯入後自動用 Trade Date 收市價補回"
+        ? missingInit.map(function (u) { return u.code; }).join("、") + " 期初價缺失／0，匯入後自動以 Trade Date 收市價補回"
         : "",
       label: customer + " · " + (issuerCode || "") + " · " + (tradeDate || tradeDateRaw) });
   });
@@ -3547,8 +3547,8 @@ function previewCsv(text) {
   var html = "<h3>CSV 匯入預覽</h3>" +
     "<p>新增 <b>" + addN + "</b> 筆 · 更新 <b>" + updN + "</b> 筆 · 有問題 <b>" + errN + "</b> 筆" +
     "<br>金額自動補上：" + autoFilled + " 筆 · 待補金額：" + pendingCount + " 筆</p>" +
-    (unknown.length ? '<p class="small down">唔識嘅欄（會略過）：' + esc(unknown.join("、")) + "</p>" : "") +
-    (derived.length ? '<p class="small dim">以下欄係衍生數字，匯入後會自動重新計，唔會照抄：' + esc(derived.join("、")) + "、Comparable Products Flag、Status</p>" : "") +
+    (unknown.length ? '<p class="small down">未能識別的欄（會略過）：' + esc(unknown.join("、")) + "</p>" : "") +
+    (derived.length ? '<p class="small dim">以下欄屬衍生數字，匯入後會自動重新計算，不會直接抄錄：' + esc(derived.join("、")) + "、Comparable Products Flag、Status</p>" : "") +
     parsed.map(function (p) {
       return '<div class="alert-item"><span class="badge ' + (p.trade ? (p.action === "更新" ? "b-blue" : "b-teal") : "b-red") + '">' +
         (p.trade ? p.action : "跳過") + "</span> 第 " + p.rowNo + " 行 " + esc(p.label) +
@@ -3664,8 +3664,8 @@ function normalizeImported(raw) {
 function importJsonText(text) {
   var data;
   text = String(text == null ? "" : text).replace(/^﻿/, "").trim();
-  if (!text) { toast("冇讀到任何文字內容，匯入取消。", true); return; }
-  try { data = JSON.parse(text); } catch (e) { toast("JSON 格式唔啱（" + errText(e) + "），匯入取消。", true); return; }
+  if (!text) { toast("未能讀取任何文字內容，匯入取消。", true); return; }
+  try { data = JSON.parse(text); } catch (e) { toast("JSON 格式不正確（" + errText(e) + "），匯入取消。", true); return; }
   if (isEncryptedEnvelope(data)) {
     askImportPassword(data, function (plain) {
       if (data.kind === "csv") previewCsv(plain);
@@ -3674,11 +3674,11 @@ function importJsonText(text) {
     return;
   }
   var list = Array.isArray(data) ? data : data.trades;
-  if (!Array.isArray(list)) { toast("備份檔入面搵唔到 trades，匯入取消。", true); return; }
+  if (!Array.isArray(list)) { toast("備份檔案內找不到 trades，匯入取消。", true); return; }
   var imported = list.map(normalizeImported).filter(function (t) { return t.basket.length > 0; });
-  if (imported.length === 0) { toast("備份檔冇可匯入嘅記錄。", true); return; }
+  if (imported.length === 0) { toast("備份檔案沒有可匯入的記錄。", true); return; }
   openModal("<h3>匯入 JSON 備份？</h3><p>會加入 <b>" + imported.length +
-    "</b> 筆記錄（同現有記錄並存，唔會覆蓋）。如果之前已經匯入過同一份備份，會出現重複記錄。</p>" +
+    "</b> 筆記錄（與現有記錄並存，不會覆蓋）。如先前已經匯入同一份備份，會出現重複記錄。</p>" +
     '<div class="fileline"><button class="btn primary" data-action="confirm-json">確認匯入</button>' +
     '<button class="btn" data-action="close-modal">取消</button></div>');
   window._pendingJson = imported;
@@ -3720,10 +3720,10 @@ function readBlobText(f, ok, fail) {
 }
 function readFile(input, cb) {
   var f = input.files && input.files[0];
-  if (!f) { toast("請先揀檔案。", true); return; }
+  if (!f) { toast("請先選擇檔案。", true); return; }
   readBlobText(f, cb, function (e) {
-    toast("讀唔到個檔案（" + errText(e) + "）。檔案可能未下載落部機（iCloud），" +
-      "或者呢個瀏覽器封鎖咗讀檔；可以改用「貼上 JSON 備份文字」匯入。", true);
+    toast("無法讀取該檔案（" + errText(e) + "）。檔案可能尚未下載至裝置（iCloud），" +
+      "或此瀏覽器封鎖了讀取檔案；可改用「貼上 JSON 備份文字」匯入。", true);
   });
 }
 
@@ -3940,7 +3940,7 @@ function parseTermsheetText(rawText) {
   else if (/\bHSBC\b|Hongkong and Shanghai|香港上海滙豐|滙豐|匯豐/.test(flat)) p.issuer = "HSBC";
   if (!p.issuer) {
     p.missing.push("發行商");
-    p.notes.push("認唔出發行商格式，解析以通用欄位為準，抽唔到嘅欄位要手填同逐項核對。");
+    p.notes.push("無法識別發行商格式，解析以通用欄位為準，未能擷取的欄位須手動填寫並逐項核對。");
   }
   /* Issuer Code 同 ISIN */
   var m = flat.match(/(?:Series Number|系列編號|our ref\.?|參考號碼)\s*[:：]?\s*([A-Z0-9]{6,})/i) ||
@@ -3965,17 +3965,17 @@ function parseTermsheetText(rawText) {
     p.product = "PBE";
     p.pbeBen = /Floor Coupon Rate|下限票息率|Coupon Barrier Price|票息定界價/.test(flat);
     if (p.pbeBen)
-      p.notes.push("呢份係 PBE（BEN 結構）：到期先結算，termsheet 冇自動贖回／" +
-        "Call Barrier／觀察期，嗰啲欄位留空唔使填；Coupon Barrier（票息定界價）" +
-        "同下限票息率請逐項核對。");
+      p.notes.push("此為 PBE（BEN 結構）：到期才結算，termsheet 沒有自動贖回／" +
+        "Call Barrier／觀察期，該等欄位留空無須填寫；Coupon Barrier（票息定界價）" +
+        "及下限票息率請逐項核對。");
     else
-      p.notes.push("呢份係 PBE（非 GS／BNP BEN 樣本格式），只用通用欄位抽取；" +
-        "Coupon Barrier／Call Barrier／Flat Coupon 請逐項核對，抽唔到嘅要手填。");
+      p.notes.push("此為 PBE（非 GS／BNP BEN 樣本格式），只以通用欄位擷取；" +
+        "Coupon Barrier／Call Barrier／Flat Coupon 請逐項核對，未能擷取的須手動填寫。");
   } else if (/Fixed Cash Distribution|固定現金派息|Fixed Potential Cash|Fixed Cash Dividend|固定現金紅利|Daily Cash Dividend|每日現金紅利|Potential Distribution|潛在派息|Fixed Distribution|固定派息/.test(flat)) {
     p.product = "FCN";
   } else {
     p.product = "FCN";
-    p.missing.push("產品類型（暫填 FCN，請核對係咪 PBE）");
+    p.missing.push("產品類型（暫填 FCN，請核對是否為 PBE）");
   }
   /* 貨幣 */
   m = flat.match(/(?:Settlement Currency|結算貨幣)\s*[:：]?\s*([A-Z]{3}|澳元|港元|美元|歐元|英鎊|日圓|日元|加元|紐元|離岸人民幣|人民幣)/);
@@ -4010,7 +4010,7 @@ function parseTermsheetText(rawText) {
       var offerDates = tsAllDatesIn(flat.slice(offerIdx, offerIdx + 180));
       if (offerDates.length) {
         p.tradeDate = offerDates[offerDates.length - 1];
-        p.notes.push("Trade Date 跟 termsheet 定義取發售期最後一日（" + p.tradeDate + "），請核對。");
+        p.notes.push("Trade Date 按 termsheet 定義取發售期最後一日（" + p.tradeDate + "），請核對。");
       }
     }
   }
@@ -4022,7 +4022,7 @@ function parseTermsheetText(rawText) {
     /* UBS 冇 Expiry Date，用 Fixing Date（定價日）做到期日 */
     p.maturityDate = tsDateAfterLabel(flat, ["Fixing Date:", "定價日："]);
     if (p.maturityDate)
-      p.notes.push("termsheet 冇 Expiry Date，以 Fixing Date／定價日（" + p.maturityDate + "）填入到期日，請核對。");
+      p.notes.push("termsheet 沒有 Expiry Date，以 Fixing Date／定價日（" + p.maturityDate + "）填入到期日，請核對。");
   }
   p.settlementDate = tsDateAfterLabel(flat, ["Settlement Date:", "結算日期：", "結算日：", "Settlement Date", "結算日期"]);
   p.callCommencementDate = tsDateAfterLabel(flat,
@@ -4062,8 +4062,8 @@ function parseTermsheetText(rawText) {
   if (p.koLevel == null && p.product !== "PBE") p.missing.push("KO %");
   var distinctKo = tsDistinct(koPcts);
   if (distinctKo.length > 1)
-    p.notes.push("termsheet 各觀察期 KO % 唔同（" + distinctKo.join("%、") +
-      "%），app 只存一個 KO 水平，暫填第一期 " + p.koLevel + "%，請核對。");
+    p.notes.push("termsheet 各觀察期 KO % 不同（" + distinctKo.join("%、") +
+      "%），App 只儲存一個 KO 水平，暫填第一期 " + p.koLevel + "%，請核對。");
   /* PBE 表1 欄位對應：GS／BNP BEN 表1 每隻股票一行，欄次序係
      行使價、票息定界價（有 KI 嘅加生效價），百分比按欄交錯出現
      （Strike、Coupon Barrier、Strike、Coupon Barrier…），唔可以
@@ -4094,8 +4094,8 @@ function parseTermsheetText(rawText) {
         coupon: "Coupon Barrier %" };
       cols.forEach(function (c) {
         if (colVals[c.key].length > 1)
-          p.notes.push("termsheet 各股票 " + colLabels[c.key] + " 唔同（" +
-            colVals[c.key].join("%、") + "%），app 只存一個水平，暫填第一隻 " +
+          p.notes.push("termsheet 各股票 " + colLabels[c.key] + " 不同（" +
+            colVals[c.key].join("%、") + "%），App 只儲存一個水平，暫填第一隻 " +
             colVals[c.key][0] + "%，請核對。");
       });
       if (colVals.strike && colVals.strike.length) {
@@ -4115,7 +4115,7 @@ function parseTermsheetText(rawText) {
     else {
       p.kiType = "EKI";
       if (!/At-Expiry Knock-in|At-Expiry Kick-in|屆滿時生效|屆滿時觸及/.test(flat))
-        p.notes.push("KI 類型唔肯定，暫填 EKI（到期日檢查），請核對係咪 AKI（每日檢查）。");
+        p.notes.push("KI 類型未能確定，暫填 EKI（到期日檢查），請核對是否為 AKI（每日檢查）。");
     }
     /* GS 表1 有生效價欄：百分比次序 Strike、KI 交錯，第二個唔同值係 KI；
        PBE 就用上面表1 欄位對應攞到嘅生效價，唔好將 Coupon Barrier 當 KI */
@@ -4142,21 +4142,21 @@ function parseTermsheetText(rawText) {
     if (m) {
       p.couponRate = parseFloat(m[1]);
       p.floorCouponRate = p.couponRate;
-      p.notes.push("下限票息率 " + p.couponRate + "% 係全期下限（到期紅利增強息率" +
-        "取下限同表現票息率較高者），已填入 Flat Coupon／下限票息率欄，唔乘 12。");
+      p.notes.push("下限票息率 " + p.couponRate + "% 為全期下限（到期紅利增強息率" +
+        "取下限與表現票息率較高者），已填入 Flat Coupon／下限票息率欄，不乘 12。");
     } else {
       m = flat.match(/(?:Flat Coupon|Flat Cash Distribution|固定票息)[^%\d]{0,60}?([\d]+(?:\.\d+)?)\s*%/i);
       if (m) {
         p.couponRate = parseFloat(m[1]);
-        p.notes.push("Flat Coupon 抽到 " + p.couponRate + "%，未乘 12，請核對係年率定全期回報。");
+        p.notes.push("Flat Coupon 擷取到 " + p.couponRate + "%，未乘 12，請核對是年率還是全期回報。");
       }
     }
     m = flat.match(/(?:Participation Ratio|參與比率)\s*[:：]?\s*([\d]+(?:\.\d+)?)\s*%/);
     if (m) {
       p.participationRatio = parseFloat(m[1]);
       if (p.participationRatio !== 100)
-        p.notes.push("參與比率 " + p.participationRatio + "%（app 冇欄位存），" +
-          "表現票息率要跟 termsheet 公式乘參與比率，實際回報請手動核對。");
+        p.notes.push("參與比率 " + p.participationRatio + "%（App 沒有欄位儲存），" +
+          "表現票息率須按 termsheet 公式乘參與比率，實際回報請手動核對。");
     }
     /* Coupon Barrier 以表1 欄位對應為準；標籤後備只認有冒號嘅
        定義行，唔好俾結算條款內文提及「票息定界價」捉到附近嘅 % */
@@ -4171,7 +4171,7 @@ function parseTermsheetText(rawText) {
     if (p.callBarrier == null && !p.pbeBen) {
       p.missing.push("Call Barrier %（PBE）");
       if (p.koLevel != null)
-        p.notes.push("抽到自動贖回水平 " + p.koLevel + "%，請確認係咪 Call Barrier 再手填。");
+        p.notes.push("擷取到自動贖回水平 " + p.koLevel + "%，請確認是否為 Call Barrier 再手動填寫。");
     }
   }
   if (p.couponRate == null) {
@@ -4184,7 +4184,7 @@ function parseTermsheetText(rawText) {
         m = [null, String(schedRates[0])];
         var distinctRates = tsDistinct(schedRates);
         if (distinctRates.length > 1)
-          p.notes.push("termsheet 各期派息率唔同（" + distinctRates.join("%、") +
+          p.notes.push("termsheet 各期派息率不同（" + distinctRates.join("%、") +
             "%），暫填第一期 " + schedRates[0] + "%，請核對。");
       }
     }
@@ -4192,7 +4192,7 @@ function parseTermsheetText(rawText) {
       p.couponPerPeriod = parseFloat(m[1]);
       p.couponRate = Math.round(p.couponPerPeriod * 12 * 100) / 100;
       if (p.product === "PBE")
-        p.notes.push("PBE 票息以每期固定派息率 × 12 填入，請核對係咪 Flat Coupon。");
+        p.notes.push("PBE 票息以每期固定派息率 × 12 填入，請核對是否為 Flat Coupon。");
     } else p.missing.push(p.product === "PBE" ? "Flat Coupon %（下限票息率）" : "票息率 Coupon");
   }
   /* 觀察期數 */
@@ -4286,7 +4286,7 @@ function parseTermsheetText(rawText) {
   });
   if (p.basket.length === 0) p.missing.push("相關股票（代號／期初價）");
   if (p.basket.length > 4) {
-    p.notes.push("termsheet 有 " + p.basket.length + " 隻相關股票，app 最多存 4 隻，已填頭 4 隻。");
+    p.notes.push("termsheet 有 " + p.basket.length + " 隻相關股票，App 最多儲存 4 隻，已填入首 4 隻。");
     p.basket = p.basket.slice(0, 4);
   }
   return p;
@@ -4329,10 +4329,10 @@ function termsheetDraft(p) {
 var formNotice = null;
 function handleTermsheetFile(file) {
   if (!file) return;
-  toast("解析緊 termsheet PDF（本機處理，唔會上傳）…");
+  toast("正在解析 termsheet PDF（本機處理，不會上傳）…");
   extractPdfText(file).then(function (text) {
     if (!text || text.replace(/\s/g, "").length < 100) {
-      toast("呢份 PDF 抽唔到文字（可能係掃描圖片版），請手動新增記錄。", true);
+      toast("此 PDF 未能擷取文字（可能是掃描圖片版），請手動新增記錄。", true);
       return;
     }
     var p = parseTermsheetText(text);
@@ -4356,17 +4356,17 @@ function handleTermsheetFile(file) {
     if (p.observationPeriods) parsedBits.push(p.observationPeriods + " 期觀察期");
     if (p.denomination) parsedBits.push("面值 " + (p.currency || "") + " " +
       p.denomination.toLocaleString("en-HK") + "／張");
-    if (p.issueUnits) parsedBits.push("發行量 " + p.issueUnits + " 張（成批，唔係你客戶嗰份）");
+    if (p.issueUnits) parsedBits.push("發行量 " + p.issueUnits + " 張（整批，並非你客戶該份）");
     if (p.couponPerPeriod != null) parsedBits.push("每期派息 " + p.couponPerPeriod + "%");
-    formNotice = "<b>Termsheet 解析結果</b>（PDF 喺本機解析，冇上傳；下面欄位已自動填入，請逐項核對先儲存）" +
-      (parsedBits.length ? "<br>抽到：" + esc(parsedBits.join(" · ")) : "") +
-      (p.missing.length ? "<br>抽唔到、要手填：" + esc(p.missing.join("、")) : "") +
-      "<br>要手動補：客戶、RM、金額（張數 × 面值）、Fee。" +
+    formNotice = "<b>Termsheet 解析結果</b>（PDF 在本機解析，沒有上傳；下方欄位已自動填入，請逐項核對後才儲存）" +
+      (parsedBits.length ? "<br>已擷取：" + esc(parsedBits.join(" · ")) : "") +
+      (p.missing.length ? "<br>未能擷取、須手動填寫：" + esc(p.missing.join("、")) : "") +
+      "<br>須手動補填：客戶、RM、金額（張數 × 面值）、Fee。" +
       (p.notes.length ? "<br>" + p.notes.map(esc).join("<br>") : "");
     openForm(termsheetDraft(p));
-    toast("已填入 termsheet 條款，請檢查同補客戶／RM／金額／Fee 先儲存。");
+    toast("已填入 termsheet 條款，請檢查並補填客戶／RM／金額／Fee 後才儲存。");
   }).catch(function (e) {
-    toast("解析唔到呢份 PDF（" + errText(e) + "）。如屬程式庫驗證失敗，請檢查網絡後再試；亦可手動新增記錄。", true);
+    toast("無法解析此 PDF（" + errText(e) + "）。如屬程式庫驗證失敗，請檢查網絡後再試；亦可手動新增記錄。", true);
   });
 }
 
@@ -4702,7 +4702,7 @@ function applyQuote(t, u, q, needFrom, freezeLatest) {
   if (latestChgPct == null && q.qt && q.qt.date === latest.date) {
     latestChgPct = q.qt.changePct; latestChgAbs = q.qt.changeAbs;
   }
-  /* 最新收市價：唔覆寫日期更新嘅人手輸入；已結算記錄只補期初價嗰陣
+  /* 最新收市價：唔覆寫日期更新嘅手動輸入；已結算記錄只補期初價嗰陣
      凍結最新價，唔好因為補價改變已結算判定。 */
   if ((!freezeLatest || posPrice(u.closePrice) == null) && (!u.closeDate || latest.date >= u.closeDate)) {
     if (u.closePrice !== latest.close || u.closeDate !== latest.date) {
@@ -4717,7 +4717,7 @@ function applyQuote(t, u, q, needFrom, freezeLatest) {
   }
   /* Trade Date 改過、自動期初價來源日期對唔上：先清走舊價同舊
      koHit 標記，下面用新 Trade Date 收市價重新補回並全段重掃。
-     人手輸入嘅期初價冇來源日期，唔會俾清走。 */
+     手動輸入嘅期初價冇來源日期，唔會俾清走。 */
   if (initialPriceMismatched(t, u)) {
     clearAutoInitialPrice(u);
     out.changed = true;
@@ -4836,13 +4836,13 @@ function updateAllPrices(opts) {
   var list = Object.keys(jobs).map(function (k) { return jobs[k]; });
   if (list.length === 0) {
     if (cleanedAll) { persist(); render(); }
-    setPriceStatus("暫時冇記錄需要更新收市價。");
-    if (opts.manual) toast("冇記錄需要更新收市價。");
+    setPriceStatus("暫時沒有記錄需要更新收市價。");
+    if (opts.manual) toast("沒有記錄需要更新收市價。");
     return Promise.resolve();
   }
   autoPrice.running = true;
   autoPrice.lastAttempt = Date.now();
-  setPriceStatus("更新緊收市價…（" + list.length + " 隻股票）");
+  setPriceStatus("正在更新收市價…（" + list.length + " 隻股票）");
   var stats = { updated: 0, filled: 0, ko: 0, failed: [], latestDate: null, changed: cleanedAll };
   function runBatch(i) {
     if (i >= list.length) return Promise.resolve();
@@ -4870,15 +4870,15 @@ function updateAllPrices(opts) {
     var hhmm = pad2(now.getHours()) + ":" + pad2(now.getMinutes());
     var parts = ["上次自動更新 " + hhmm];
     if (stats.latestDate) parts.push("最新收市日 " + stats.latestDate);
-    parts.push(stats.updated > 0 ? "更新咗 " + stats.updated + " 個標的收市價" : "收市價已經係最新");
-    if (stats.filled > 0) parts.push("補返期初價 " + stats.filled + " 隻");
-    if (stats.ko > 0) parts.push("新記錄到曾到 KO " + stats.ko + " 隻");
+    parts.push(stats.updated > 0 ? "已更新 " + stats.updated + " 個標的收市價" : "收市價已是最新");
+    if (stats.filled > 0) parts.push("已補回期初價 " + stats.filled + " 隻");
+    if (stats.ko > 0) parts.push("新記錄曾觸及 KO " + stats.ko + " 隻");
     if (stats.failed.length > 0)
-      parts.push("拉唔到：" + stats.failed.join("、") + "（顯示緊上次儲存嘅價，可用人手更新）");
+      parts.push("未能取得：" + stats.failed.join("、") + "（正顯示上次儲存的價格，可手動更新）");
     setPriceStatus(parts.join(" · ") + "。");
     if (opts.manual) {
       toast(stats.failed.length === list.length
-        ? "拉唔到收市價（網絡或來源暫時唔通），請稍後再試或者用人手更新。"
+        ? "未能取得收市價（網絡或來源暫時不通），請稍後再試或手動更新。"
         : "收市價更新完成" + (stats.latestDate ? "（最新收市日 " + stats.latestDate + "）" : "") + "。",
         stats.failed.length === list.length);
     }
@@ -4909,7 +4909,7 @@ function toggleFollowed(box, isCard) {
   var wrap = box.closest(isCard ? ".card-follow" : ".alert-row");
   if (wrap) wrap.classList.add(box.checked ? "just-done" : "just-undone");
   toast(box.checked
-    ? "已標記已跟進，提醒已由清單同計數消失（喺「已跟進」區或者張卡上面取消剔選可回復）。"
+    ? "已標記已跟進，提醒已從清單及計數中消失（在「已跟進」區或卡片上取消勾選可回復）。"
     : "已取消已跟進，提醒已回復。");
   var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   setTimeout(render, reduced ? 0 : 550);
@@ -4917,7 +4917,7 @@ function toggleFollowed(box, isCard) {
 
 
 /* ================= password lock ================= */
-var HINT_WARN = "留意提示會俾拎住部機嘅人睇到，寫啲得自己明、估唔到密碼嘅提示就好，唔好寫答案出嚟。";
+var HINT_WARN = "請留意：提示會被任何持有此裝置的人看到，請只寫只有自己明白、無法猜測密碼的提示，切勿寫出答案。";
 function lockError(msg) {
   var el = document.getElementById("lock-err");
   if (el) el.textContent = msg || "";
@@ -4926,27 +4926,27 @@ function showLock() {
   document.body.classList.add("locked");
   var card = document.getElementById("lockCard");
   var storageNote = storageOK ? "" :
-    '<p class="small down">注意：呢個瀏覽器環境用唔到裝置儲存，記錄只會暫存到閂頁為止，請匯出加密備份保存。</p>';
+    '<p class="small down">注意：此瀏覽器環境無法使用裝置儲存，記錄只會暫存至關閉本頁為止，請匯出加密備份保存。</p>';
   if (vault.mode === "setup") {
     card.innerHTML = "<h1>ELI 記錄</h1>" +
-      "<h2>設定 app 密碼</h2>" +
+      "<h2>設定 App 密碼</h2>" +
       (vault.legacyCount > 0
-        ? "<p>偵測到現有 <b>" + vault.legacyCount + "</b> 筆記錄。設定密碼之後，記錄會自動加密儲存喺本機，唔會遺失；之後每次開 app 都要入密碼。</p>"
-        : "<p>第一次使用，請設定 app 密碼。記錄會加密儲存喺本機，之後每次開 app 都要入密碼。</p>") +
+        ? "<p>偵測到現有 <b>" + vault.legacyCount + "</b> 筆記錄。設定密碼後，記錄會自動加密儲存於本機，不會遺失；其後每次開啟 App 均須輸入密碼。</p>"
+        : "<p>第一次使用，請設定 App 密碼。記錄會加密儲存於本機，其後每次開啟 App 均須輸入密碼。</p>") +
       storageNote +
-      '<label class="f"><span>密碼（至少 6 位，建議用較長密碼而唔好只用生日等易估數字）</span>' +
+      '<label class="f"><span>密碼（至少 6 位，建議使用較長密碼，切勿只使用生日等容易猜測的數字）</span>' +
       '<input type="password" id="lock-pw" autocomplete="new-password" /></label>' +
-      '<label class="f"><span>再入一次確認</span>' +
+      '<label class="f"><span>再次輸入確認</span>' +
       '<input type="password" id="lock-pw2" autocomplete="new-password" /></label>' +
       '<label class="f"><span>密碼提示（可選）</span>' +
-      '<input type="text" id="lock-hint" maxlength="100" autocomplete="off" placeholder="例如：一句得自己明嘅提示" /></label>' +
+      '<input type="text" id="lock-hint" maxlength="100" autocomplete="off" placeholder="例如：一句只有自己明白的提示" /></label>' +
       '<p class="hint-warn small">' + HINT_WARN + "</p>" +
-      '<p class="small dim">唔記得密碼就救唔返本機記錄（冇得重設，只可以清除全部資料重來，或者匯入之前嘅備份）。請記好密碼，並定期匯出加密備份。入到 app 之後，撳主界面頂部嘅「安全設定」掣就可以開啟 Face ID／Touch ID 解鎖，密碼仍然係主鑰同後備。</p>' +
+      '<p class="small dim">如忘記密碼，將無法挽回本機記錄（無法重設，只可清除全部資料重新開始，或匯入先前的備份）。請妥善記住密碼，並定期匯出加密備份。進入 App 後，按主界面頂部的「安全設定」按鈕即可開啟 Face ID／Touch ID 解鎖，密碼仍是主鑰及後備。</p>' +
       '<p class="lock-err" id="lock-err" role="alert"></p>' +
       '<div class="lock-actions"><button class="btn primary" data-action="lock-setup">設定密碼並進入</button></div>';
   } else if (vault.mode === "corrupt") {
     card.innerHTML = "<h1>ELI 記錄</h1><h2>本機資料損壞</h2>" +
-      "<p>讀唔到本機儲存嘅資料，可能已損壞。你可以清除全部本機資料重來，再匯入之前嘅備份。</p>" +
+      "<p>無法讀取本機儲存的資料，資料可能已損壞。你可清除全部本機資料重新開始，再匯入先前的備份。</p>" +
       '<p class="lock-err" id="lock-err" role="alert"></p>' +
       '<div class="forgot-box on" id="forgotBox">' + clearAllHtml() + "</div>";
   } else {
@@ -4955,20 +4955,20 @@ function showLock() {
     card.innerHTML = "<h1>ELI 記錄</h1>" +
       (bioWrap
         ? "<h2>解鎖 ELI 記錄</h2>" +
-          '<p class="small dim">記錄已加密儲存喺本機。可以用 Face ID／Touch ID 解鎖，或者入密碼。</p>' +
+          '<p class="small dim">記錄已加密儲存於本機。可使用 Face ID／Touch ID 解鎖，或輸入密碼。</p>' +
           storageNote +
           '<div class="lock-actions">' +
-          '<button class="btn primary" id="lockBioBtn" data-action="lock-biometric">用 Face ID／Touch ID 解鎖</button></div>' +
-          '<div class="lock-divider">或入密碼</div>'
-        : "<h2>請入密碼</h2>" +
-          '<p class="small dim">記錄已加密儲存喺本機，入啱密碼先開到。入到 app 之後，撳主界面頂部嘅「安全設定」掣就可以開啟 Face ID／Touch ID 解鎖。</p>' +
+          '<button class="btn primary" id="lockBioBtn" data-action="lock-biometric">使用 Face ID／Touch ID 解鎖</button></div>' +
+          '<div class="lock-divider">或輸入密碼</div>'
+        : "<h2>請輸入密碼</h2>" +
+          '<p class="small dim">記錄已加密儲存於本機，輸入正確密碼後才可開啟。進入 App 後，按主界面頂部的「安全設定」按鈕即可開啟 Face ID／Touch ID 解鎖。</p>' +
           storageNote) +
       '<label class="f"><span>密碼</span>' +
       '<input type="password" id="lock-pw" autocomplete="current-password" /></label>' +
       '<p class="lock-err" id="lock-err" role="alert"></p>' +
       '<div class="lock-actions">' +
-      '<button class="btn' + (bioWrap ? "" : " primary") + '" data-action="lock-unlock">用密碼解鎖進入</button>' +
-      '<button class="btn" data-action="lock-forgot">唔記得密碼</button></div>' +
+      '<button class="btn' + (bioWrap ? "" : " primary") + '" data-action="lock-unlock">使用密碼解鎖進入</button>' +
+      '<button class="btn" data-action="lock-forgot">忘記密碼</button></div>' +
       '<div class="forgot-box" id="forgotBox"></div>';
   }
   card.insertAdjacentHTML("beforeend",
@@ -4979,9 +4979,9 @@ function showLock() {
 }
 function clearAllHtml() {
   return "<p><b>清除全部資料重來？</b><br>" +
-    '<span class="down">警告：本機所有記錄會即刻刪除，救唔返。</span>' +
-    "清除之後要重新設定密碼；如果你有之前匯出嘅備份，可以再匯入返。" +
-    "已開啟嘅 Face ID／Touch ID 憑證會一併失效（系統入面嗰個 passkey 唔會自動刪除，可以去裝置設定嘅密碼／Passkey 入面手動刪）。</p>" +
+    '<span class="down">警告：本機所有記錄會立即刪除，無法挽回。</span>' +
+    "清除後須重新設定密碼；如你有先前匯出的備份，可再次匯入。" +
+    "已開啟的 Face ID／Touch ID 憑證會一併失效（系統內的該 passkey 不會自動刪除，可前往裝置設定的密碼／Passkey 內手動刪除）。</p>" +
     '<div class="lock-actions">' +
     '<button class="btn danger" data-action="lock-clear-confirm">確認清除全部資料</button>' +
     '<button class="btn" data-action="lock-clear-cancel">取消</button></div>';
@@ -4997,16 +4997,16 @@ function enterApp() {
   render();
   updateBioUI();
   if (!autoPrice.enabled)
-    setPriceStatus("自動更新已關；需要嗰陣撳「即時更新收市價」，或者喺每筆記錄用人手更新。");
+    setPriceStatus("自動更新已關閉；需要時按「即時更新收市價」，或在每筆記錄手動更新。");
   setTimeout(maybeAutoPrice, 350);
 }
 async function setupPassword() {
   var pw = document.getElementById("lock-pw").value;
   var pw2 = document.getElementById("lock-pw2").value;
   var hint = document.getElementById("lock-hint").value.trim();
-  if (pw.length < 6) { lockError("密碼至少要 6 位。"); return; }
-  if (pw !== pw2) { lockError("兩次輸入嘅密碼唔一致，請再入過。"); return; }
-  lockError("加密緊記錄，請稍候…");
+  if (pw.length < 6) { lockError("密碼至少須為 6 位。"); return; }
+  if (pw !== pw2) { lockError("兩次輸入的密碼不一致，請重新輸入。"); return; }
+  lockError("正在加密記錄，請稍候…");
   try {
     var salt = crypto.getRandomValues(new Uint8Array(16));
     var dek = await generateDek();
@@ -5020,12 +5020,12 @@ async function setupPassword() {
     var env = JSON.parse(readRawStorage());
     var list = JSON.parse(await decryptEnvelopeToText(env, pw));
     if (!Array.isArray(list) || list.length !== trades.length)
-      throw new Error("遷移驗證失敗，記錄數目唔一致");
+      throw new Error("遷移驗證失敗，記錄數目不一致");
     writeHint(hint);
     vault.legacyCount = 0;
     vault.mode = "unlock";
     enterApp();
-    toast("密碼已設定，記錄已加密儲存喺本機。撳主界面頂部嘅「安全設定」掣可以開啟 Face ID／Touch ID 解鎖。");
+    toast("密碼已設定，記錄已加密儲存於本機。按主界面頂部的「安全設定」按鈕可開啟 Face ID／Touch ID 解鎖。");
   } catch (e) {
     vault.unlocked = false; vault.key = null; vault.salt = null;
     vault.version = 2; vault.passwordWrap = null; vault.biometricWrap = null;
@@ -5034,14 +5034,14 @@ async function setupPassword() {
 }
 async function unlockApp() {
   var pw = document.getElementById("lock-pw").value;
-  if (!pw) { lockError("請入密碼。"); return; }
+  if (!pw) { lockError("請輸入密碼。"); return; }
   var env = vault.pendingEnvelope;
-  if (!env) { lockError("搵唔到加密記錄，請重新載入頁面。"); return; }
-  lockError("解密緊，請稍候…");
+  if (!env) { lockError("找不到加密記錄，請重新載入頁面。"); return; }
+  lockError("正在解密，請稍候…");
   try {
     var res = await unlockEnvelopeWithPassword(env, pw);
     var list = JSON.parse(res.plain);
-    if (!Array.isArray(list)) throw new Error("記錄格式唔啱");
+    if (!Array.isArray(list)) throw new Error("記錄格式不正確");
     trades = list;
     vault.key = res.key; vault.salt = res.salt; vault.iterations = res.iterations;
     vault.version = res.version; vault.passwordWrap = res.passwordWrap;
@@ -5050,7 +5050,7 @@ async function unlockApp() {
     if (sanitizeAllTradePrices()) { vault.unlocked = true; persistQuiet(); }
     enterApp();
   } catch (e) {
-    lockError("密碼唔啱，開唔到記錄。請再試一次；唔記得密碼可撳下面「唔記得密碼」睇提示。");
+    lockError("密碼不正確，無法開啟記錄。請再試一次；如忘記密碼，可按下方「忘記密碼」查看提示。");
     var el = document.getElementById("lock-pw");
     if (el) { el.value = ""; el.focus(); }
   }
@@ -5118,7 +5118,7 @@ function openChangePassword() {
     '<input type="password" id="cp-old" autocomplete="current-password" /></label>' +
     '<label class="f" style="margin-top:10px"><span>新密碼（至少 6 位）</span>' +
     '<input type="password" id="cp-new" autocomplete="new-password" /></label>' +
-    '<label class="f" style="margin-top:10px"><span>再入一次新密碼確認</span>' +
+    '<label class="f" style="margin-top:10px"><span>再次輸入新密碼確認</span>' +
     '<input type="password" id="cp-new2" autocomplete="new-password" /></label>' +
     '<label class="f" style="margin-top:10px"><span>密碼提示（可選）</span>' +
     '<input type="text" id="cp-hint" maxlength="100" autocomplete="off" value="' + esc(vault.hint) + '" /></label>' +
@@ -5133,9 +5133,9 @@ async function confirmChangePassword() {
   var newPw2 = document.getElementById("cp-new2").value;
   var hint = document.getElementById("cp-hint").value.trim();
   var err = document.getElementById("cp-err");
-  if (newPw.length < 6) { err.textContent = "新密碼至少要 6 位。"; return; }
-  if (newPw !== newPw2) { err.textContent = "兩次輸入嘅新密碼唔一致，請再入過。"; return; }
-  err.textContent = "驗證緊現有密碼，請稍候…";
+  if (newPw.length < 6) { err.textContent = "新密碼至少須為 6 位。"; return; }
+  if (newPw !== newPw2) { err.textContent = "兩次輸入的新密碼不一致，請重新輸入。"; return; }
+  err.textContent = "正在驗證現有密碼，請稍候…";
   await vault.writeQueue;
   var oldRaw = null;
   try { oldRaw = readRawStorage(); } catch (e) {}
@@ -5144,7 +5144,7 @@ async function confirmChangePassword() {
     biometricWrap: vault.biometricWrap };
   try {
     var env = JSON.parse(oldRaw);
-    if (!isEncryptedEnvelope(env)) throw new Error("搵唔到加密記錄");
+    if (!isEncryptedEnvelope(env)) throw new Error("找不到加密記錄");
     await decryptEnvelopeToText(env, oldPw); /* 驗證現有密碼 */
     /* 資料金鑰不變（舊版先生成新 DEK），只重新包裝密碼嗰份，
        所以已開啟嘅 Face ID／Touch ID 解鎖改密碼之後仍然有效。 */
@@ -5163,15 +5163,15 @@ async function confirmChangePassword() {
     writeHint(hint);
     closeModal();
     toast(vault.biometricWrap
-      ? "密碼（同提示）已更改，下次開 app 請用新密碼；Face ID／Touch ID 解鎖仍然有效。"
-      : "密碼（同提示）已更改，下次開 app 請用新密碼。");
+      ? "密碼（及提示）已更改，下次開啟 App 請使用新密碼；Face ID／Touch ID 解鎖仍然有效。"
+      : "密碼（及提示）已更改，下次開啟 App 請使用新密碼。");
   } catch (e) {
     vault.key = oldState.key; vault.salt = oldState.salt;
     vault.iterations = oldState.iterations; vault.version = oldState.version;
     vault.passwordWrap = oldState.passwordWrap;
     vault.biometricWrap = oldState.biometricWrap;
     try { if (oldRaw && readRawStorage() !== oldRaw) writeRawStorage(oldRaw); } catch (e2) {}
-    err.textContent = "現有密碼唔啱，或者更改失敗，密碼未有變更。請再試一次。";
+    err.textContent = "現有密碼不正確，或更改失敗，密碼未有變更。請再試一次。";
   }
 }
 
@@ -5183,25 +5183,25 @@ function bioWrapOf(env) {
   return env && env.wrap ? (env.wrap.biometric || null) : null;
 }
 function prfUnsupportedError(forUnlock) {
-  var e = new Error("呢部裝置／瀏覽器唔支援（或今次冇俾到）WebAuthn PRF 安全金鑰包裝。" +
-    "為咗唔降低保安，app 唔會用較弱方法" + (forUnlock ? "解鎖；請入密碼解鎖，入到之後可以喺「安全設定」再試開啟生物認證。" :
-    "開啟生物認證，亦冇儲存任何密碼或金鑰明文；請維持用密碼解鎖。"));
+  var e = new Error("此裝置／瀏覽器不支援（或今次未有提供）WebAuthn PRF 安全金鑰包裝。" +
+    "為免降低保安，App 不會使用較弱方法" + (forUnlock ? "解鎖；請輸入密碼解鎖，進入後可在「安全設定」再試開啟生物認證。" :
+    "開啟生物認證，亦沒有儲存任何密碼或金鑰明文；請維持使用密碼解鎖。"));
   e.isPrfUnsupported = true;
   return e;
 }
 function bioErrorText(e) {
-  if (!e) return "未知錯誤，請入密碼解鎖。";
+  if (!e) return "未知錯誤，請輸入密碼解鎖。";
   if (e.name === "NotAllowedError")
-    return "生物認證已取消、逾時，或者呢個頁面唔俾用生物認證。請入密碼解鎖，或者再試一次。";
+    return "生物認證已取消、逾時，或此頁面不允許使用生物認證。請輸入密碼解鎖，或再試一次。";
   if (e.name === "InvalidStateError")
-    return "呢部裝置已經有一張相同憑證。請先入密碼；要重新開啟生物認證，可以先喺裝置設定嘅密碼／Passkey 入面刪除舊憑證再試。";
+    return "此裝置已經有一張相同憑證。請先輸入密碼；如要重新開啟生物認證，可先在裝置設定的密碼／Passkey 內刪除舊憑證再試。";
   if (e.name === "NotSupportedError")
-    return "呢部裝置或瀏覽器唔支援呢種生物認證。請維持用密碼解鎖。";
+    return "此裝置或瀏覽器不支援此種生物認證。請維持使用密碼解鎖。";
   if (e.name === "SecurityError")
-    return "呢個網址或嵌入環境唔俾用生物認證（憑證綁定網址）。請用你平時開 app 嗰個完整頁面／主畫面 app 再試，或者入密碼解鎖。";
+    return "此網址或嵌入環境不允許使用生物認證（憑證綁定網址）。請使用你平時開啟 App 的完整頁面／主畫面 App 再試，或輸入密碼解鎖。";
   if (e.name === "AbortError")
-    return "生物認證已取消。請入密碼解鎖，或者再試一次。";
-  return "生物認證失敗（" + errText(e) + "）。請入密碼解鎖，或者再試一次。";
+    return "生物認證已取消。請輸入密碼解鎖，或再試一次。";
+  return "生物認證失敗（" + errText(e) + "）。請輸入密碼解鎖，或再試一次。";
 }
 function bioKnownError(e) {
   return e && ["NotAllowedError", "InvalidStateError", "NotSupportedError",
@@ -5209,26 +5209,26 @@ function bioKnownError(e) {
 }
 function webAuthnSupport() {
   if (!window.isSecureContext)
-    return Promise.resolve({ ok: false, reason: "呢個頁面唔係安全連線（HTTPS），瀏覽器唔俾用 Face ID／Touch ID。請用完整嘅 HTTPS 頁面開啟，密碼解鎖照常可用。" });
+    return Promise.resolve({ ok: false, reason: "此頁面並非安全連線（HTTPS），瀏覽器不允許使用 Face ID／Touch ID。請以完整的 HTTPS 頁面開啟，密碼解鎖照常可用。" });
   if (!window.PublicKeyCredential || !navigator.credentials ||
       !navigator.credentials.create || !navigator.credentials.get)
-    return Promise.resolve({ ok: false, reason: "呢個瀏覽器唔支援 WebAuthn 生物認證。請維持用密碼解鎖，或者用最新 Safari／Chrome 以完整頁面開啟。" });
+    return Promise.resolve({ ok: false, reason: "此瀏覽器不支援 WebAuthn 生物認證。請維持使用密碼解鎖，或使用最新 Safari／Chrome 以完整頁面開啟。" });
   var availP = PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable
     ? PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()
     : Promise.resolve(false);
   return availP.then(function (avail) {
     if (!avail)
-      return { ok: false, reason: "呢部裝置搵唔到可用嘅 Face ID／Touch ID（或未設定）。請維持用密碼解鎖。" };
+      return { ok: false, reason: "此裝置找不到可用的 Face ID／Touch ID（或尚未設定）。請維持使用密碼解鎖。" };
     if (PublicKeyCredential.getClientCapabilities) {
       return PublicKeyCredential.getClientCapabilities().then(function (caps) {
         if (caps && caps.prf === false)
-          return { ok: false, reason: "呢部裝置／瀏覽器唔支援 WebAuthn PRF 安全金鑰包裝。為咗唔降低保安，app 唔會硬開生物認證，請維持用密碼解鎖。" };
+          return { ok: false, reason: "此裝置／瀏覽器不支援 WebAuthn PRF 安全金鑰包裝。為免降低保安，App 不會強行開啟生物認證，請維持使用密碼解鎖。" };
         return { ok: true };
       }).catch(function () { return { ok: true }; });
     }
     return { ok: true };
   }).catch(function () {
-    return { ok: false, reason: "檢查唔到生物認證支援。請維持用密碼解鎖。" };
+    return { ok: false, reason: "未能檢查生物認證支援。請維持使用密碼解鎖。" };
   });
 }
 function updateBioUI() {
@@ -5237,7 +5237,7 @@ function updateBioUI() {
   var dis = document.getElementById("bioDisableBtn");
   if (!st || !en || !dis) return;
   if (vault.biometricWrap) {
-    st.textContent = "已開啟：鎖定畫面可以用 Face ID／Touch ID 解鎖，取消或失敗可入返密碼。改密碼之後生物認證仍然有效。";
+    st.textContent = "已開啟：鎖定畫面可使用 Face ID／Touch ID 解鎖，取消或失敗可改為輸入密碼。更改密碼後生物認證仍然有效。";
     en.textContent = "重新開啟／更換生物認證";
     dis.style.display = "";
     return;
@@ -5245,27 +5245,27 @@ function updateBioUI() {
   dis.style.display = "none";
   en.textContent = "開啟 Face ID／Touch ID 解鎖";
   if (isEmbeddedFrame() && !isStandaloneApp()) {
-    st.textContent = "未開啟。Muse 嵌入版入面開唔到生物認證；請用完整頁面／主畫面 app（你平時用嗰個網址）開啟，憑證會綁定嗰個網址。密碼解鎖照常可用。";
+    st.textContent = "未開啟。Muse 嵌入版內無法開啟生物認證；請以完整頁面／主畫面 App（你平時使用的網址）開啟，憑證會綁定該網址。密碼解鎖照常可用。";
     return;
   }
-  st.textContent = "未開啟。檢查緊呢部裝置係咪支援…";
+  st.textContent = "未開啟。正在檢查此裝置是否支援…";
   webAuthnSupport().then(function (r) {
     if (vault.biometricWrap) return;
     st.textContent = r.ok
-      ? "未開啟。呢部裝置支援 Face ID／Touch ID，可以開啟；開啟嗰陣要入一次 app 密碼確認。"
+      ? "未開啟。此裝置支援 Face ID／Touch ID，可以開啟；開啟時須輸入一次 App 密碼確認。"
       : "未開啟。" + r.reason;
   });
 }
 function openEnableBiometric() {
   if (isEmbeddedFrame() && !isStandaloneApp()) {
     openModal("<h3>Face ID／Touch ID 解鎖</h3>" +
-      "<p>Muse 嵌入版入面開唔到生物認證，憑證亦會綁定網址。請用完整頁面／主畫面 app（你平時用嗰個網址）開啟 ELI 記錄，再喺「安全設定」開啟；喺嗰邊開咗，先喺嗰邊用到。密碼解鎖照常可用。</p>" +
+      "<p>Muse 嵌入版內無法開啟生物認證，憑證亦會綁定網址。請以完整頁面／主畫面 App（你平時使用的網址）開啟 ELI 記錄，再在「安全設定」開啟；在該處開啟後，才可在該處使用。密碼解鎖照常可用。</p>" +
       '<div class="fileline"><button class="btn primary" data-action="close-modal">明白</button></div>');
     return;
   }
   openModal("<h3>" + (vault.biometricWrap ? "重新開啟" : "開啟") + " Face ID／Touch ID 解鎖</h3>" +
-    '<p class="small dim">入一次 app 密碼確認係你本人，跟住裝置會叫你做 Face ID／Touch ID 註冊（有啲裝置要做兩次）。密碼仍然係主鑰同後備，唔會明文儲存；生物認證只係用 WebAuthn PRF 安全包裝同一把資料金鑰。裝置唔支援 PRF 嗰陣會清楚話你知並維持密碼解鎖，唔會降低保安。</p>' +
-    '<label class="f"><span>app 密碼</span>' +
+    '<p class="small dim">輸入一次 App 密碼確認是你本人，其後裝置會要求你進行 Face ID／Touch ID 註冊（部分裝置須進行兩次）。密碼仍是主鑰及後備，不會以明文儲存；生物認證只會以 WebAuthn PRF 安全包裝同一把資料金鑰。如裝置不支援 PRF，系統會明確告知你並維持密碼解鎖，不會降低保安。</p>' +
+    '<label class="f"><span>App 密碼</span>' +
     '<input type="password" id="bio-pw" autocomplete="current-password" /></label>' +
     '<p class="lock-err" id="bio-err" role="alert"></p>' +
     '<div class="fileline"><button class="btn primary" data-action="bio-enable-confirm">確認密碼並開啟</button>' +
@@ -5277,8 +5277,8 @@ async function enableBiometric() {
   var pwEl = document.getElementById("bio-pw");
   var err = document.getElementById("bio-err");
   var pw = pwEl ? pwEl.value : "";
-  if (!pw) { if (err) err.textContent = "請入 app 密碼確認。"; return; }
-  if (err) err.textContent = "檢查緊裝置支援…";
+  if (!pw) { if (err) err.textContent = "請輸入 App 密碼確認。"; return; }
+  if (err) err.textContent = "正在檢查裝置支援…";
   var support = await webAuthnSupport();
   if (!support.ok) { if (err) err.textContent = support.reason; return; }
   await vault.writeQueue;
@@ -5290,15 +5290,15 @@ async function enableBiometric() {
   var credentialCreated = false;
   try {
     var env = JSON.parse(oldRaw);
-    if (!isEncryptedEnvelope(env)) throw new Error("搵唔到加密記錄，未有開啟生物認證。");
+    if (!isEncryptedEnvelope(env)) throw new Error("找不到加密記錄，尚未開啟生物認證。");
     try {
       await decryptEnvelopeToText(env, pw);
     } catch (e) {
-      if (err) err.textContent = "app 密碼唔啱，未有開啟生物認證。請再入過。";
+      if (err) err.textContent = "App 密碼不正確，尚未開啟生物認證。請重新輸入。";
       if (pwEl) { pwEl.value = ""; pwEl.focus(); }
       return;
     }
-    if (err) err.textContent = "跟住裝置提示完成 Face ID／Touch ID 註冊…";
+    if (err) err.textContent = "依照裝置提示完成 Face ID／Touch ID 註冊…";
     var prfSalt = crypto.getRandomValues(new Uint8Array(32));
     var cred = await navigator.credentials.create({ publicKey: {
       challenge: crypto.getRandomValues(new Uint8Array(32)),
@@ -5312,7 +5312,7 @@ async function enableBiometric() {
         userVerification: "required", residentKey: "preferred" },
       extensions: { prf: { eval: { first: prfSalt } } }
     } });
-    if (!cred) throw new Error("註冊唔到生物認證憑證，未有開啟。請維持用密碼解鎖。");
+    if (!cred) throw new Error("未能註冊生物認證憑證，尚未開啟。請維持使用密碼解鎖。");
     credentialCreated = true;
     var ext = cred.getClientExtensionResults ? cred.getClientExtensionResults() : {};
     var prfOut = ext.prf && ext.prf.results ? ext.prf.results.first : null;
@@ -5353,14 +5353,14 @@ async function enableBiometric() {
     vault.version = 3; vault.passwordWrap = passwordWrap;
     vault.biometricWrap = biometricWrap;
     var ok = await persistInternal(true);
-    if (!ok) throw new Error("寫入失敗，未有開啟生物認證。記錄同密碼未受影響。");
+    if (!ok) throw new Error("寫入失敗，尚未開啟生物認證。記錄及密碼未受影響。");
     var check = JSON.parse(readRawStorage());
     var list = JSON.parse(await decryptEnvelopeToText(check, pw));
     if (!Array.isArray(list) || list.length !== trades.length)
-      throw new Error("驗證失敗，未有開啟生物認證。記錄同密碼未受影響。");
+      throw new Error("驗證失敗，尚未開啟生物認證。記錄及密碼未受影響。");
     closeModal();
     updateBioUI();
-    toast("Face ID／Touch ID 解鎖已開啟。下次鎖定嗰陣撳「用 Face ID／Touch ID 解鎖」就得；密碼仍然係後備，請記好。");
+    toast("Face ID／Touch ID 解鎖已開啟。下次鎖定時按「使用 Face ID／Touch ID 解鎖」即可；密碼仍是後備，請妥善記住。");
   } catch (e) {
     vault.key = oldState.key; vault.salt = oldState.salt;
     vault.iterations = oldState.iterations; vault.version = oldState.version;
@@ -5370,13 +5370,13 @@ async function enableBiometric() {
     if (err) err.textContent = (bioKnownError(e) ? bioErrorText(e)
       : (e && e.message ? e.message : bioErrorText(e))) +
       (credentialCreated && e && e.isPrfUnsupported
-        ? " 裝置可能已經建立咗一張未啟用嘅 passkey，可以去裝置設定嘅密碼／Passkey 入面刪除佢。"
+        ? " 裝置可能已經建立一張未啟用的 passkey，可前往裝置設定的密碼／Passkey 內刪除。"
         : "");
   }
 }
 function openDisableBiometric() {
   openModal("<h3>關閉 Face ID／Touch ID 解鎖？</h3>" +
-    "<p>關閉之後，鎖定畫面只可以用密碼解鎖。記錄同密碼唔受影響，之後可以再開啟。裝置系統入面嗰張 passkey 唔會自動刪除，可以去裝置設定嘅密碼／Passkey 入面手動刪。</p>" +
+    "<p>關閉後，鎖定畫面只可使用密碼解鎖。記錄及密碼不受影響，其後可再次開啟。裝置系統內的該 passkey 不會自動刪除，可前往裝置設定的密碼／Passkey 內手動刪除。</p>" +
     '<p class="lock-err" id="bio-err" role="alert"></p>' +
     '<div class="fileline"><button class="btn primary" data-action="bio-disable-confirm">確認關閉</button>' +
     '<button class="btn" data-action="close-modal">取消</button></div>');
@@ -5391,7 +5391,7 @@ async function confirmDisableBiometric() {
     if (!ok) throw new Error("寫入失敗");
     closeModal();
     updateBioUI();
-    toast("已關閉 Face ID／Touch ID 解鎖，之後用密碼解鎖。");
+    toast("已關閉 Face ID／Touch ID 解鎖，其後使用密碼解鎖。");
   } catch (e) {
     vault.biometricWrap = oldWrap;
     try { if (oldRaw && readRawStorage() !== oldRaw) writeRawStorage(oldRaw); } catch (e2) {}
@@ -5402,13 +5402,13 @@ async function confirmDisableBiometric() {
 async function unlockWithBiometric() {
   var env = vault.pendingEnvelope;
   var wrap = bioWrapOf(env);
-  if (!wrap) { lockError("未開啟生物認證，請入密碼解鎖。"); return; }
+  if (!wrap) { lockError("尚未開啟生物認證，請輸入密碼解鎖。"); return; }
   var btn = document.getElementById("lockBioBtn");
   if (btn) btn.disabled = true;
-  lockError("等緊 Face ID／Touch ID 認證…");
+  lockError("正在等候 Face ID／Touch ID 認證…");
   try {
     var support = await webAuthnSupport();
-    if (!support.ok) throw new Error(support.reason + " 請入密碼解鎖。");
+    if (!support.ok) throw new Error(support.reason + " 請輸入密碼解鎖。");
     var prfSalt = b64ToBytes(wrap.prfSalt);
     var assertion = await navigator.credentials.get({ publicKey: {
       challenge: crypto.getRandomValues(new Uint8Array(32)),
@@ -5423,7 +5423,7 @@ async function unlockWithBiometric() {
     if (!prfOut) throw prfUnsupportedError(true);
     var dek = await unwrapDek(await prfKek(prfOut, prfSalt), wrap);
     var list = JSON.parse(await decryptWithKey(dek, env.iv, env.data));
-    if (!Array.isArray(list)) throw new Error("記錄格式唔啱，請入密碼解鎖。");
+    if (!Array.isArray(list)) throw new Error("記錄格式不正確，請輸入密碼解鎖。");
     trades = list;
     vault.key = dek; vault.salt = b64ToBytes(env.salt);
     vault.iterations = Number(env.iterations) || PBKDF2_ITERATIONS;
@@ -5454,9 +5454,9 @@ function openFeedback() {
 /* ================= themes ================= */
 var THEME_KEY = "eli-fenxiang-theme-v1";
 var THEMES = [
-  { id: "system", label: "跟系統", desc: "跟電話／電腦深淺色", sw: ["#f4f6f9", "#0b1522", "#d9b45c"] },
+  { id: "system", label: "跟隨系統", desc: "跟隨電話／電腦深淺色設定", sw: ["#f4f6f9", "#0b1522", "#d9b45c"] },
   { id: "eva", label: "初號機", limited: true, desc: "深紫底、螢光綠重點、橙色點綴", sw: ["#2b1650", "#8cff00", "#ff7b1c"] },
-  { id: "holiday", label: "節日限定（自動）", desc: "自動跟最近節日轉配色", sw: ["#123524", "#c62828", "#e3b341"] },
+  { id: "holiday", label: "節日限定（自動）", desc: "自動按最近節日切換配色", sw: ["#123524", "#c62828", "#e3b341"] },
   { id: "navy", label: "深藍金", desc: "深藍底金色點綴", sw: ["#0b1522", "#152238", "#d9b45c"] },
   { id: "grey", label: "深灰", desc: "中性深灰", sw: ["#17181a", "#222428", "#c9a86a"] },
   { id: "black", label: "純黑", desc: "OLED 純黑底", sw: ["#000000", "#17171a", "#d9b45c"] },
@@ -5552,13 +5552,13 @@ function openThemePicker() {
   var cur = currentTheme();
   document.getElementById("themeSheet").innerHTML =
     "<h3>主題配色</h3>" +
-    '<p class="small dim">選擇會存喺本機，重新開 app 保持。</p>' +
+    '<p class="small dim">選擇會儲存在本機，重新開啟 App 後保持。</p>' +
     THEMES.map(function (t) {
       var desc = t.desc, sw = t.sw;
       if (t.id === "holiday") {
         var h = currentHoliday();
-        desc = "而家：" + h.name + "配色（" + (h.date.getMonth() + 1) + "月" +
-          h.date.getDate() + "日）· 自動跟最近節日";
+        desc = "現時：" + h.name + "配色（" + (h.date.getMonth() + 1) + "月" +
+          h.date.getDate() + "日）· 自動按最近節日切換";
         sw = h.sw;
       }
       return '<button class="theme-opt' + (t.id === cur ? " sel" : "") +
@@ -5613,7 +5613,7 @@ document.addEventListener("click", function (e) {
   else if (a === "save-trade") saveTrade();
   else if (a === "add-stock") {
     var d = readFormDraft();
-    if (d.basket.length >= 4) { toast("最多 4 隻股票（同 Excel 版面一致）。", true); return; }
+    if (d.basket.length >= 4) { toast("最多 4 隻股票（與 Excel 版面一致）。", true); return; }
     d.basket.push({ code: "", market: "HK", stockName: "", initialPrice: null, initialPriceDate: null,
       initialPricePending: false, closePrice: null, closeChange: null, closeChangePercent: null,
       closeDate: null, koHit: false, koHitDate: null, high52: null, low52: null });
@@ -5692,8 +5692,8 @@ document.addEventListener("click", function (e) {
     if (fb) {
       fb.innerHTML = (vault.hint
         ? '<p>密碼提示：<span class="hint-text">' + esc(vault.hint) + "</span></p>"
-        : "<p>你未有設定密碼提示。</p>") +
-        "<p class=\"small dim\">提示幫唔到嘅話，密碼係冇得重設或救返嘅；只可以清除全部本機資料重來，再匯入之前嘅備份。</p>" +
+        : "<p>你尚未設定密碼提示。</p>") +
+        "<p class=\"small dim\">如提示未能協助，密碼無法重設或挽回；只可清除全部本機資料重新開始，再匯入先前的備份。</p>" +
         clearAllHtml();
       fb.classList.add("on");
     }
@@ -5812,10 +5812,10 @@ document.addEventListener("change", function (e) {
     autoPrice.enabled = e.target.checked;
     saveAutoPricePref();
     if (autoPrice.enabled) {
-      setPriceStatus("自動更新已開，即刻拉取最新已收市價格…");
+      setPriceStatus("自動更新已開啟，立即取得最新已收市價格…");
       updateAllPrices({});
     } else {
-      setPriceStatus("自動更新已關；需要嗰陣撳「即時更新收市價」，或者喺每筆記錄用人手更新。");
+      setPriceStatus("自動更新已關閉；需要時按「即時更新收市價」，或在每筆記錄手動更新。");
     }
     return;
   }
